@@ -1,0 +1,14 @@
+{
+  "appId": "pl.mnozuczki.app",
+  "appName": "Mnożuczki",
+  "webDir": "www",
+  "android": {
+    "backgroundColor": "#f5f3ff"
+  },
+  "plugins": {
+    "SystemBars": {
+      "insetsHandling": "native",
+      "style": "LIGHT"
+    }
+  }
+}

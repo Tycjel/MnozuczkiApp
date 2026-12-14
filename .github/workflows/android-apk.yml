@@ -1,0 +1,59 @@
+name: Build APK
+
+on:
+  push:
+    tags: ['v*']
+    branches: ['**']
+    paths-ignore: ['README.md']
+  workflow_dispatch:
+
+permissions:
+  contents: write   # potrzebne tylko do dołączenia APK do wydania (tag v*)
+
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+
+      - name: Stały klucz podpisu (kolejne wersje instalują się jako aktualizacja)
+        run: |
+          mkdir -p ~/.android
+          cp signing/debug.keystore ~/.android/debug.keystore
+
+      - name: Zależności
+        run: npm ci
+
+      - name: Projekt Androida
+        run: bash scripts/prepare-android.sh
+        env:
+          VERSION_CODE: ${{ github.run_number }}
+
+      - name: Build APK
+        working-directory: android
+        run: ./gradlew --no-daemon assembleDebug
+
+      - name: Nazwa pliku
+        run: cp android/app/build/outputs/apk/debug/app-debug.apk Mnozuczki.apk
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Mnozuczki-apk
+          path: Mnozuczki.apk
+          if-no-files-found: error
+
+      - name: Wydanie z APK (tylko dla tagów v*)
+        if: startsWith(github.ref, 'refs/tags/v')
+        run: gh release create "$GITHUB_REF_NAME" Mnozuczki.apk --title "Mnożuczki $GITHUB_REF_NAME" --notes "Plik APK do zainstalowania na Androidzie."
+        env:
+          GH_TOKEN: ${{ github.token }}
