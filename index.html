@@ -1,0 +1,796 @@
+<!DOCTYPE html>
+<html lang="pl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="theme-color" content="#6c4cff">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="Mnożuczki">
+<link rel="manifest" href="manifest.json">
+<link rel="icon" href="icons/icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<title>Mnożuczki – tabliczka mnożenia</title>
+<style>
+:root{
+  --bg:#f5f3ff; --card:#ffffff; --ink:#1f1b3a; --muted:#7a7699; --line:#e6e2fa;
+  --primary:#6c4cff; --primary2:#9b5cff; --primary-soft:#ece8ff;
+  --flame:#ff8a1f; --flame2:#ffb347; --good:#16a34a; --good-soft:#dcfce7;
+  --bad:#e11d48; --bad-soft:#ffe4ea; --gold:#fbbf24;
+  --safe-t:env(safe-area-inset-top,0px); --safe-b:env(safe-area-inset-bottom,0px);
+}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;height:100%;background:var(--bg);color:var(--ink);
+  font-family:system-ui,-apple-system,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;
+  -webkit-user-select:none;user-select:none;touch-action:manipulation;overscroll-behavior:none}
+button{font:inherit;color:inherit;border:0;background:none;cursor:pointer;touch-action:manipulation}
+#app{max-width:520px;margin:0 auto;height:100%;display:flex;flex-direction:column;position:relative}
+#screen{flex:1;overflow-y:auto;overflow-x:hidden;padding:calc(var(--safe-t) + 16px) 16px 16px;-webkit-overflow-scrolling:touch}
+h1,h2,h3,p{margin:0}
+.card{background:var(--card);border-radius:22px;padding:16px;box-shadow:0 2px 0 var(--line),0 8px 24px rgba(80,60,180,.07)}
+.stack>*+*{margin-top:14px}
+.muted{color:var(--muted)}
+.row{display:flex;align-items:center;gap:12px}
+.between{justify-content:space-between}
+
+/* nav */
+#nav{display:flex;background:#fff;border-top:1px solid var(--line);padding:6px 8px calc(6px + var(--safe-b))}
+#nav button{flex:1;display:flex;flex-direction:column;align-items:center;gap:2px;padding:6px 0;border-radius:14px;color:var(--muted);font-size:12px;font-weight:700}
+#nav button .ic{font-size:22px;filter:grayscale(1);opacity:.7}
+#nav button.on{color:var(--primary)}
+#nav button.on .ic{filter:none;opacity:1}
+#nav.hide{display:none}
+
+/* header / level */
+.top{display:flex;align-items:center;justify-content:space-between;gap:12px}
+.hello h1{font-size:24px;font-weight:900;letter-spacing:-.5px}
+.hello p{font-size:13px;margin-top:2px}
+.lvl{display:flex;align-items:center;gap:10px}
+.lvl .badge{width:46px;height:46px;border-radius:50%;background:linear-gradient(135deg,var(--primary),var(--primary2));color:#fff;
+  display:grid;place-items:center;font-weight:900;font-size:19px;box-shadow:0 4px 12px rgba(108,76,255,.4)}
+.xpbar{height:10px;border-radius:99px;background:var(--primary-soft);overflow:hidden;margin-top:6px}
+.xpbar i{display:block;height:100%;border-radius:99px;background:linear-gradient(90deg,var(--primary),var(--primary2));transition:width .6s}
+
+/* streak card */
+.streak{background:linear-gradient(135deg,#ff7a18,#ffb347);color:#fff;position:relative;overflow:hidden}
+.streak .big{display:flex;align-items:center;gap:12px}
+.streak .flame{font-size:54px;line-height:1;filter:drop-shadow(0 4px 6px rgba(0,0,0,.2))}
+.streak .n{font-size:46px;font-weight:900;line-height:1;letter-spacing:-1px}
+.streak .lbl{font-weight:800;font-size:15px;opacity:.95}
+.streak .msg{font-size:13px;font-weight:600;opacity:.95;margin-top:2px}
+.week{display:flex;justify-content:space-between;margin-top:14px;gap:4px}
+.week .d{flex:1;text-align:center;font-size:11px;font-weight:800;opacity:.95}
+.week .dot{margin:5px auto 0;width:32px;height:32px;border-radius:50%;display:grid;place-items:center;font-size:16px;
+  background:rgba(255,255,255,.28);border:2px solid transparent}
+.week .dot.met{background:#fff;color:var(--flame)}
+.week .dot.today{border-color:#fff}
+.week .dot.future{opacity:.5}
+
+/* ring */
+.goal{display:flex;align-items:center;gap:16px}
+.ring{position:relative;width:84px;height:84px;flex:none}
+.ring svg{transform:rotate(-90deg)}
+.ring .t{position:absolute;inset:0;display:grid;place-items:center;font-weight:900;font-size:19px}
+.ring .t small{display:block;font-size:11px;color:var(--muted);font-weight:700;text-align:center;margin-top:-2px}
+.goal h3{font-size:16px;font-weight:800}
+.goal p{font-size:13px;margin-top:3px}
+
+/* chips */
+.sec{font-size:13px;font-weight:800;color:var(--muted);text-transform:uppercase;letter-spacing:.8px;margin:2px 4px 8px}
+.chips{display:flex;flex-wrap:wrap;gap:8px}
+.chip{min-width:46px;height:46px;padding:0 12px;border-radius:14px;background:#fff;border:2px solid var(--line);font-weight:900;font-size:18px;color:var(--muted);transition:.12s}
+.chip.on{background:var(--primary);border-color:var(--primary);color:#fff;box-shadow:0 4px 0 #4a30c8}
+.chip.all{font-size:14px}
+.chip:active{transform:translateY(2px)}
+
+/* mode buttons */
+.modes{display:grid;gap:12px}
+.mode{display:flex;align-items:center;gap:14px;text-align:left;width:100%;padding:16px;border-radius:22px;color:#fff;
+  box-shadow:0 5px 0 rgba(0,0,0,.18);transition:.1s}
+.mode:active{transform:translateY(4px);box-shadow:0 1px 0 rgba(0,0,0,.18)}
+.mode .eq{font-size:25px;font-weight:900;letter-spacing:.5px;min-width:112px;white-space:nowrap}
+.mode b{display:block;font-size:17px}
+.mode span{font-size:13px;opacity:.92}
+.m1{background:linear-gradient(135deg,#6c4cff,#8e6bff)}
+.m2{background:linear-gradient(135deg,#0ea5a4,#34d3b2)}
+.m3{background:linear-gradient(135deg,#ec4899,#f97316)}
+
+/* stats */
+.tiles{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.tile{padding:14px;border-radius:20px;background:#fff;box-shadow:0 2px 0 var(--line)}
+.tile .v{font-size:28px;font-weight:900;letter-spacing:-.5px}
+.tile .tk{font-size:12px;font-weight:700;color:var(--muted);margin-top:2px}
+.chart{display:flex;align-items:flex-end;gap:5px;height:150px;position:relative;margin-top:8px;padding-top:18px}
+.chart .col{flex:1;height:100%;position:relative;z-index:1}
+.chart .bar{position:absolute;left:0;right:0;bottom:0;border-radius:7px 7px 3px 3px;background:#cfc6ff;min-height:3px;transition:height .5s}
+.chart .bar.met{background:linear-gradient(180deg,var(--flame2),var(--flame))}
+.chart .bar.today{outline:2px solid var(--primary);outline-offset:1px}
+.chart .val{position:absolute;left:-4px;right:-4px;text-align:center;font-size:10px;font-weight:800;color:var(--muted);line-height:13px}
+.chart .goalline{position:absolute;left:0;right:0;border-top:2px dashed var(--primary);opacity:.45;z-index:0}
+.chart .goalline em{position:absolute;left:0;top:-17px;font-size:10px;font-style:normal;font-weight:800;color:var(--primary)}
+.xl{display:flex;gap:5px;margin-top:6px}
+.xl span{flex:1;text-align:center;font-size:10px;font-weight:700;color:var(--muted);line-height:1.2}
+.legend{display:flex;gap:14px;margin-top:10px;font-size:11px;font-weight:700;color:var(--muted);flex-wrap:wrap}
+.legend i{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:5px;vertical-align:-1px}
+.grid{display:grid;grid-template-columns:20px repeat(10,1fr);gap:3px;margin-top:8px}
+.grid .h{font-size:10px;font-weight:800;color:var(--muted);display:grid;place-items:center}
+.grid .c{aspect-ratio:1;border-radius:6px;background:#eceaf6;border:0;padding:0}
+.grid .c.l0{background:#eceaf6}
+.grid .c.l1{background:#fca5a5}
+.grid .c.l2{background:#fdba74}
+.grid .c.l3{background:#fde68a}
+.grid .c.l4{background:#86efac}
+.grid .c.l5{background:#22c55e}
+.grid .c.sel{outline:2px solid var(--ink);outline-offset:1px}
+.info{min-height:20px;font-size:13px;font-weight:700;margin-top:10px;text-align:center}
+.weak{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px}
+.weak span{padding:7px 12px;border-radius:12px;background:var(--bad-soft);color:var(--bad);font-weight:800;font-size:14px}
+.badges{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-top:8px}
+.bd{text-align:center;padding:10px 4px;border-radius:16px;background:#f4f2fb}
+.bd .e{font-size:30px;filter:grayscale(1);opacity:.35}
+.bd.got{background:#fff7e0}
+.bd.got .e{filter:none;opacity:1}
+.bd b{display:block;font-size:11px;margin-top:3px;line-height:1.15}
+.bd small{display:block;font-size:10px;color:var(--muted);margin-top:2px;line-height:1.15}
+
+/* settings */
+.opt{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:6px 0}
+.opt b{font-size:15px}
+.seg{display:flex;background:var(--primary-soft);border-radius:14px;padding:3px}
+.seg button{padding:8px 14px;border-radius:11px;font-weight:800;color:var(--primary)}
+.seg button.on{background:var(--primary);color:#fff}
+.sw{width:54px;height:32px;border-radius:99px;background:#d6d1ee;position:relative;transition:.2s;flex:none}
+.sw::after{content:"";position:absolute;top:3px;left:3px;width:26px;height:26px;border-radius:50%;background:#fff;transition:.2s;box-shadow:0 1px 3px rgba(0,0,0,.25)}
+.sw.on{background:var(--good)}
+.sw.on::after{left:25px}
+.danger{width:100%;padding:14px;border-radius:16px;background:var(--bad-soft);color:var(--bad);font-weight:800}
+.hint{font-size:12.5px;line-height:1.45;color:var(--muted)}
+
+/* play */
+.play{display:flex;flex-direction:column;height:100%;padding:calc(var(--safe-t) + 12px) 16px calc(var(--safe-b) + 14px);gap:10px}
+.ptop{display:flex;align-items:center;gap:12px}
+.xbtn{width:40px;height:40px;border-radius:50%;background:#fff;font-size:18px;font-weight:900;color:var(--muted);box-shadow:0 2px 0 var(--line)}
+.pbar{flex:1;height:16px;border-radius:99px;background:var(--primary-soft);overflow:hidden}
+.pbar i{display:block;height:100%;width:0;border-radius:99px;background:linear-gradient(90deg,#34d399,#22c55e);transition:width .35s}
+.combo{min-width:58px;text-align:right;font-weight:900;color:var(--flame);font-size:18px;white-space:nowrap}
+.combo.pop{animation:pop .3s}
+.qwrap{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:16px;min-height:0}
+.qlabel{font-size:15px;font-weight:800;color:var(--muted);text-transform:uppercase;letter-spacing:.8px}
+.q{display:flex;align-items:center;justify-content:center;gap:10px;font-weight:900;font-size:clamp(44px,15vw,72px);letter-spacing:-2px;white-space:nowrap}
+.q .op{color:var(--primary);font-size:.8em}
+.blank{display:inline-grid;place-items:center;min-width:1.5em;padding:0 .12em;height:1.25em;border-radius:.22em;background:#fff;border:3px dashed var(--primary);color:var(--primary);letter-spacing:0}
+.blank.empty::after{content:"";width:3px;height:.7em;background:var(--primary);animation:blink 1s infinite}
+.blank.ok{border:3px solid var(--good);background:var(--good-soft);color:var(--good);animation:pop .3s}
+.blank.bad{border:3px solid var(--bad);background:var(--bad-soft);color:var(--bad);animation:shake .35s}
+.fb{height:52px;display:flex;align-items:center;justify-content:center;text-align:center;font-weight:900;font-size:19px}
+.fb.ok{color:var(--good)}
+.fb.bad{color:var(--bad)}
+.fb small{display:block;font-size:13px;font-weight:700;color:var(--muted)}
+.keys{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}
+.k{height:clamp(52px,9.5vh,68px);border-radius:18px;background:#fff;font-size:28px;font-weight:900;box-shadow:0 4px 0 var(--line);transition:.06s}
+.k:active{transform:translateY(3px);box-shadow:0 1px 0 var(--line)}
+.k.fn{background:var(--primary-soft);color:var(--primary);box-shadow:0 4px 0 #d9d2fb}
+.k.go{background:var(--good);color:#fff;box-shadow:0 4px 0 #0f7a36}
+.k.next{grid-column:1/-1;background:var(--primary);color:#fff;box-shadow:0 4px 0 #4a30c8;font-size:20px}
+.k:disabled{opacity:.4}
+
+/* result */
+.res{text-align:center}
+.stars{font-size:54px;letter-spacing:6px;margin:6px 0}
+.stars span{display:inline-block;opacity:.25;filter:grayscale(1);transform:scale(.6)}
+.stars span.on{opacity:1;filter:none;animation:starin .5s both}
+.stars span.on:nth-child(2){animation-delay:.2s}
+.stars span.on:nth-child(3){animation-delay:.4s}
+.res h2{font-size:26px;font-weight:900}
+.pills{display:flex;gap:10px;justify-content:center;flex-wrap:wrap;margin:14px 0}
+.pill{padding:10px 14px;border-radius:16px;background:#fff;box-shadow:0 2px 0 var(--line);font-weight:900;font-size:18px}
+.pill small{display:block;font-size:11px;color:var(--muted);font-weight:700}
+.mist{display:flex;flex-wrap:wrap;gap:8px;justify-content:center;margin-top:8px}
+.mist span{padding:7px 12px;border-radius:12px;background:var(--bad-soft);color:var(--bad);font-weight:800;font-size:15px}
+.cta{width:100%;padding:16px;border-radius:18px;font-weight:900;font-size:18px;background:var(--primary);color:#fff;box-shadow:0 5px 0 #4a30c8}
+.cta:active{transform:translateY(3px);box-shadow:0 2px 0 #4a30c8}
+.cta.sec2{background:#fff;color:var(--primary);box-shadow:0 5px 0 var(--line)}
+.banner{padding:14px;border-radius:18px;background:linear-gradient(135deg,#ff7a18,#ffb347);color:#fff;font-weight:900;font-size:17px;text-align:center}
+.nb{display:flex;align-items:center;gap:10px;text-align:left;padding:10px 12px;border-radius:16px;background:#fff7e0;margin-top:8px}
+.nb .e{font-size:30px}
+.nb b{display:block;font-size:14px}
+.nb small{color:var(--muted);font-size:12px}
+
+/* toasts / confetti */
+#toasts{position:fixed;left:0;right:0;top:calc(var(--safe-t) + 10px);display:flex;flex-direction:column;align-items:center;gap:8px;pointer-events:none;z-index:50}
+.toast{background:var(--ink);color:#fff;padding:10px 16px;border-radius:16px;font-weight:800;font-size:14px;box-shadow:0 8px 24px rgba(0,0,0,.25);animation:toast .4s both,toastout .4s 2.6s forwards}
+.confetti{position:fixed;top:-20px;font-size:22px;pointer-events:none;z-index:40;animation:fall linear forwards}
+
+@keyframes blink{50%{opacity:0}}
+@keyframes pop{0%{transform:scale(1)}50%{transform:scale(1.18)}100%{transform:scale(1)}}
+@keyframes shake{0%,100%{transform:translateX(0)}20%{transform:translateX(-9px)}40%{transform:translateX(9px)}60%{transform:translateX(-6px)}80%{transform:translateX(6px)}}
+@keyframes starin{0%{transform:scale(.2) rotate(-40deg)}70%{transform:scale(1.3) rotate(8deg)}100%{transform:scale(1) rotate(0)}}
+@keyframes toast{from{transform:translateY(-30px);opacity:0}to{transform:none;opacity:1}}
+@keyframes toastout{to{transform:translateY(-20px);opacity:0}}
+@keyframes fall{to{transform:translateY(110vh) rotate(540deg)}}
+@keyframes fadein{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
+.fade{animation:fadein .25s both}
+@media (max-height:640px){.stars{font-size:40px}.streak .flame{font-size:42px}.streak .n{font-size:36px}}
+</style>
+</head>
+<body>
+<div id="app">
+  <main id="screen"></main>
+  <nav id="nav">
+    <button data-tab="home"><span class="ic">🎮</span>Graj</button>
+    <button data-tab="stats"><span class="ic">📊</span>Statystyki</button>
+    <button data-tab="settings"><span class="ic">⚙️</span>Ustawienia</button>
+  </nav>
+</div>
+<div id="toasts"></div>
+
+<script>
+(() => {
+'use strict';
+
+/* ───────────── Dane i zapis ───────────── */
+const KEY = 'mnozuczki.v1';
+const defaults = () => ({
+  days: {},            // 'RRRR-MM-DD' -> {n: liczba zadań, met: cel osiągnięty}
+  facts: {},           // 'a×b' -> {a: próby, c: poprawne, box: 0-5}
+  xp: 0,
+  best: 0,
+  rounds: {result: 0, missing: 0, mix: 0},
+  badges: {},          // id -> data zdobycia
+  settings: {tables: [2,3,4,5,6,7,8,9,10], goal: 20, sound: true}
+});
+function load(){
+  try{
+    const raw = JSON.parse(localStorage.getItem(KEY));
+    if(raw){
+      const d = defaults();
+      return Object.assign(d, raw, {settings: Object.assign(d.settings, raw.settings || {})});
+    }
+  }catch(e){}
+  return defaults();
+}
+let S = load();
+const save = () => { try{ localStorage.setItem(KEY, JSON.stringify(S)); }catch(e){} };
+
+/* ───────────── Narzędzia ───────────── */
+const $ = (s, r=document) => r.querySelector(s);
+const $$ = (s, r=document) => [...r.querySelectorAll(s)];
+const pad = n => String(n).padStart(2,'0');
+const keyOf = d => `${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}`;
+const todayKey = () => keyOf(new Date());
+const addDays = (d, n) => { const x = new Date(d.getFullYear(), d.getMonth(), d.getDate()+n, 12); return x; };
+const DOW = ['Nd','Pn','Wt','Śr','Cz','Pt','So'];
+function plural(n, one, few, many){
+  if(n === 1) return one;
+  const m10 = n % 10, m100 = n % 100;
+  return (m10 >= 2 && m10 <= 4 && !(m100 >= 12 && m100 <= 14)) ? few : many;
+}
+const tasksWord = n => plural(n, 'zadanie', 'zadania', 'zadań');
+const daysWord = n => plural(n, 'dzień', 'dni', 'dni');
+const dayRec = k => S.days[k] || {n: 0, met: false};
+const todayRec = () => dayRec(todayKey());
+const totalTasks = () => Object.values(S.days).reduce((s, d) => s + d.n, 0);
+const rand = n => Math.floor(Math.random() * n);
+
+/* seria: kolejne dni z osiągniętym celem; dzisiejszy dzień jeszcze nie przerywa serii */
+function streakInfo(){
+  const t = new Date();
+  let cursor = dayRec(keyOf(t)).met ? t : addDays(t, -1);
+  let cur = 0;
+  while(dayRec(keyOf(cursor)).met){ cur++; cursor = addDays(cursor, -1); }
+  // najlepsza seria z historii
+  const keys = Object.keys(S.days).filter(k => S.days[k].met).sort();
+  let best = 0, run = 0, prev = null;
+  for(const k of keys){
+    const [y,m,d] = k.split('-').map(Number);
+    const dt = new Date(y, m-1, d, 12);
+    run = (prev && keyOf(addDays(prev, 1)) === k) ? run + 1 : 1;
+    prev = dt; best = Math.max(best, run);
+  }
+  best = Math.max(best, S.best || 0, cur);
+  return {cur, best, todayMet: dayRec(keyOf(t)).met};
+}
+
+/* poziomy */
+const xpForLevel = n => 50 * n * (n - 1);
+function levelInfo(){
+  let n = 1;
+  while(S.xp >= xpForLevel(n + 1)) n++;
+  const lo = xpForLevel(n), hi = xpForLevel(n + 1);
+  return {n, lo, hi, pct: Math.round((S.xp - lo) / (hi - lo) * 100)};
+}
+const TITLES = ['Liczmanek','Młody Mnożyciel','Tabliczkowy Śmiałek','Łowca Iloczynów','Czarodziej Liczb',
+  'Pogromca Tabliczki','Mnożycielski Ninja','Mistrz Mnożenia','Legenda Mnożenia'];
+const titleFor = n => TITLES[Math.min(n - 1, TITLES.length - 1)];
+
+/* ───────────── Dźwięk ───────────── */
+let actx = null;
+function tone(freq, dur = .12, type = 'sine', when = 0, vol = .15){
+  if(!S.settings.sound) return;
+  try{
+    actx = actx || new (window.AudioContext || window.webkitAudioContext)();
+    if(actx.state === 'suspended') actx.resume();
+    const o = actx.createOscillator(), g = actx.createGain();
+    o.type = type; o.frequency.value = freq;
+    const t = actx.currentTime + when;
+    g.gain.setValueAtTime(vol, t);
+    g.gain.exponentialRampToValueAtTime(.001, t + dur);
+    o.connect(g).connect(actx.destination);
+    o.start(t); o.stop(t + dur + .02);
+  }catch(e){}
+}
+const sfx = {
+  ok(){ tone(660,.1,'triangle'); tone(880,.14,'triangle',.09); },
+  bad(){ tone(200,.22,'sawtooth',0,.1); try{ navigator.vibrate && navigator.vibrate(120); }catch(e){} },
+  combo(){ [660,880,1100].forEach((f,i) => tone(f,.12,'triangle',i*.07)); },
+  win(){ [523,659,784,1046].forEach((f,i) => tone(f,.2,'triangle',i*.12)); },
+  badge(){ [784,988,1318].forEach((f,i) => tone(f,.18,'sine',i*.1)); }
+};
+
+/* ───────────── Odznaki ───────────── */
+function masteredCount(){ return Object.values(S.facts).filter(f => f.box >= 3).length; }
+const BADGES = [
+  {id:'start',   e:'🚀', t:'Pierwszy krok',   d:'Ukończ pierwszą rundę',        ok:(s,r) => (s.rounds.result + s.rounds.missing + s.rounds.mix) >= 1},
+  {id:'perfect', e:'🎯', t:'Bez pudła',       d:'Runda bez błędu',              ok:(s,r) => r && r.mistakes === 0},
+  {id:'detective',e:'🔍', t:'Detektyw',       d:'5 rund „Czego brakuje?”',      ok:(s,r) => s.rounds.missing >= 5},
+  {id:'t100',    e:'💯', t:'Setka',           d:'100 zadań',                    ok:() => totalTasks() >= 100},
+  {id:'t500',    e:'🏅', t:'Pięćset!',        d:'500 zadań',                    ok:() => totalTasks() >= 500},
+  {id:'t1000',   e:'🏆', t:'Tysiąc zadań',    d:'1000 zadań',                   ok:() => totalTasks() >= 1000},
+  {id:'s3',      e:'🔥', t:'Rozgrzewka',      d:'Seria 3 dni',                  ok:() => streakInfo().cur >= 3},
+  {id:'s7',      e:'☄️', t:'Tydzień ognia',   d:'Seria 7 dni',                  ok:() => streakInfo().cur >= 7},
+  {id:'s30',     e:'🌋', t:'Wulkan',          d:'Seria 30 dni',                 ok:() => streakInfo().cur >= 30},
+  {id:'m25',     e:'🧠', t:'Pamięć słonia',   d:'Opanuj 25 działań',            ok:() => masteredCount() >= 25},
+  {id:'m60',     e:'🦉', t:'Mądra sowa',      d:'Opanuj 60 działań',            ok:() => masteredCount() >= 60},
+  {id:'m100',    e:'👑', t:'Król tabliczki',  d:'Opanuj wszystkie 100',         ok:() => masteredCount() >= 100},
+];
+function checkBadges(round){
+  const fresh = [];
+  for(const b of BADGES){
+    if(!S.badges[b.id] && b.ok(S, round)){ S.badges[b.id] = todayKey(); fresh.push(b); }
+  }
+  return fresh;
+}
+
+/* ───────────── Pytania ───────────── */
+const ROUND_SIZE = 10;
+
+function weightOf(a, b){
+  const f = S.facts[`${a}×${b}`];
+  if(!f) return 4;                                // jeszcze nieznane – często
+  return [5, 3, 2, 1, .6, .35][Math.min(f.box, 5)]; // im słabiej, tym częściej
+}
+function makeQuestion(a, b, mode){
+  const type = mode === 'mix' ? (Math.random() < .5 ? 'result' : 'missing') : mode;
+  if(type === 'result') return {a, b, p: a*b, type, hide: 'p', ans: a*b};
+  const hide = Math.random() < .5 ? 'b' : 'a';
+  return {a, b, p: a*b, type, hide, ans: hide === 'b' ? b : a};
+}
+function buildQueue(mode){
+  const pool = [];
+  for(const a of S.settings.tables) for(let b = 1; b <= 10; b++) pool.push({a, b, w: weightOf(a, b)});
+  const out = [];
+  while(out.length < ROUND_SIZE && pool.length){
+    const sum = pool.reduce((s, x) => s + x.w, 0);
+    let r = Math.random() * sum, i = 0;
+    for(; i < pool.length - 1; i++){ r -= pool[i].w; if(r <= 0) break; }
+    const [x] = pool.splice(i, 1);
+    out.push(makeQuestion(x.a, x.b, mode));
+  }
+  return out;
+}
+
+/* ───────────── Stan aplikacji ───────────── */
+let tab = 'home';
+let R = null;          // aktualna runda
+let selCell = null;    // zaznaczone pole w siatce statystyk
+
+const screen = $('#screen'), nav = $('#nav');
+
+function go(t){
+  tab = t; R = null;
+  nav.classList.remove('hide');
+  $$('#nav button').forEach(b => b.classList.toggle('on', b.dataset.tab === t));
+  screen.scrollTop = 0;
+  render();
+}
+$$('#nav button').forEach(b => b.onclick = () => go(b.dataset.tab));
+
+function render(){
+  if(tab === 'home') renderHome();
+  else if(tab === 'stats') renderStats();
+  else if(tab === 'settings') renderSettings();
+  screen.firstElementChild && screen.firstElementChild.classList.add('fade');
+}
+
+/* ───────────── Ekran główny ───────────── */
+function ringSVG(pct, color = '#6c4cff'){
+  const r = 36, c = 2 * Math.PI * r, off = c * (1 - Math.min(pct, 1));
+  return `<svg width="84" height="84" viewBox="0 0 84 84"><circle cx="42" cy="42" r="${r}" fill="none" stroke="#ece8ff" stroke-width="10"/>
+  <circle cx="42" cy="42" r="${r}" fill="none" stroke="${color}" stroke-width="10" stroke-linecap="round" stroke-dasharray="${c}" stroke-dashoffset="${off}" style="transition:stroke-dashoffset .8s"/></svg>`;
+}
+function weekStrip(){
+  const t = new Date(), mondayShift = (t.getDay() + 6) % 7;
+  const mon = addDays(t, -mondayShift);
+  const tk = keyOf(t);
+  let h = '';
+  for(let i = 0; i < 7; i++){
+    const d = addDays(mon, i), k = keyOf(d), met = dayRec(k).met;
+    const cls = ['dot', met ? 'met' : '', k === tk ? 'today' : '', k > tk ? 'future' : ''].join(' ');
+    h += `<div class="d">${DOW[d.getDay()]}<div class="${cls}">${met ? '🔥' : ''}</div></div>`;
+  }
+  return `<div class="week">${h}</div>`;
+}
+function renderHome(){
+  const st = streakInfo(), tr = todayRec(), lv = levelInfo(), goal = S.settings.goal;
+  const left = Math.max(0, goal - tr.n);
+  let msg;
+  if(st.todayMet) msg = st.cur > 1 ? `Dzisiejszy cel zaliczony! Tak trzymaj!` : `Cel na dziś zaliczony – seria ruszyła!`;
+  else if(st.cur > 0) msg = `Zrób jeszcze ${left} ${tasksWord(left)}, żeby utrzymać serię!`;
+  else msg = `Zrób ${goal} ${tasksWord(goal)} dzisiaj i zacznij serię!`;
+  const tablesOn = S.settings.tables;
+  const allOn = tablesOn.length === 9;
+  screen.innerHTML = `
+  <div class="stack">
+    <div class="top">
+      <div class="hello"><h1>Mnożuczki</h1><p class="muted">${titleFor(lv.n)}</p></div>
+      <div class="lvl" style="width:48%">
+        <div class="badge">${lv.n}</div>
+        <div style="flex:1"><div style="font-size:12px;font-weight:800;color:var(--muted)">${S.xp - lv.lo} / ${lv.hi - lv.lo} XP</div>
+        <div class="xpbar"><i style="width:${lv.pct}%"></i></div></div>
+      </div>
+    </div>
+
+    <div class="card streak">
+      <div class="big">
+        <div class="flame">${st.cur > 0 ? '🔥' : '🕯️'}</div>
+        <div><div class="n">${st.cur}</div><div class="lbl">${st.cur === 1 ? 'dzień serii' : 'dni serii'}</div></div>
+        <div style="margin-left:auto;text-align:right;font-size:12px;font-weight:800;opacity:.95">Rekord<br><span style="font-size:20px">${st.best}</span></div>
+      </div>
+      <div class="msg">${msg}</div>
+      ${weekStrip()}
+    </div>
+
+    <div class="card goal">
+      <div class="ring">${ringSVG(tr.n / goal, tr.n >= goal ? '#16a34a' : '#6c4cff')}
+        <div class="t"><div>${tr.n}<small>/ ${goal}</small></div></div></div>
+      <div><h3>${tr.n >= goal ? 'Cel dnia zaliczony! 🎉' : 'Cel na dziś'}</h3>
+      <p class="muted">${tr.n >= goal ? `Zrobiłeś już ${tr.n} ${tasksWord(tr.n)}. Możesz ćwiczyć dalej!` : `Jeszcze ${left} ${tasksWord(left)} do celu.`}</p></div>
+    </div>
+
+    <div>
+      <div class="sec">Które tabliczki ćwiczymy?</div>
+      <div class="chips" id="chips">
+        ${[2,3,4,5,6,7,8,9,10].map(n => `<button class="chip ${tablesOn.includes(n) ? 'on' : ''}" data-n="${n}">${n}</button>`).join('')}
+        <button class="chip all ${allOn ? 'on' : ''}" data-n="all">Wszystkie</button>
+      </div>
+    </div>
+
+    <div>
+      <div class="sec">Wybierz tryb</div>
+      <div class="modes">
+        <button class="mode m1" data-mode="result"><span class="eq">7 × 8 = ?</span><div><b>Jaki wynik?</b><span>Oblicz iloczyn</span></div></button>
+        <button class="mode m2" data-mode="missing"><span class="eq">7 × ? = 56</span><div><b>Czego brakuje?</b><span>Znajdź brakującą liczbę</span></div></button>
+        <button class="mode m3" data-mode="mix"><span class="eq">🎲 Mix</span><div><b>Wszystko naraz</b><span>Losowo oba rodzaje zadań</span></div></button>
+      </div>
+    </div>
+  </div>`;
+  $$('#chips .chip').forEach(c => c.onclick = () => {
+    const v = c.dataset.n;
+    if(v === 'all') S.settings.tables = [2,3,4,5,6,7,8,9,10];
+    else{
+      const n = +v, set = new Set(S.settings.tables);
+      if(set.has(n)){ if(set.size > 1) set.delete(n); } else set.add(n);
+      S.settings.tables = [...set].sort((x, y) => x - y);
+    }
+    save(); renderHome();
+  });
+  $$('.mode').forEach(m => m.onclick = () => startRound(m.dataset.mode));
+}
+
+/* ───────────── Runda ───────────── */
+function startRound(mode){
+  R = {mode, queue: buildQueue(mode), idx: 0, input: '', locked: false, t0: Date.now(),
+       correct: 0, mistakes: 0, combo: 0, maxCombo: 0, xp: 0, wrongList: [], metNow: false, answered: 0};
+  nav.classList.add('hide');
+  renderPlay();
+}
+function qHTML(it){
+  const parts = [['a', it.a], ['b', it.b], ['p', it.p]];
+  const cell = ([k, v]) => k === it.hide
+    ? `<span class="blank empty" id="blank"></span>`
+    : `<span>${v}</span>`;
+  return `${cell(parts[0])}<span class="op">×</span>${cell(parts[1])}<span class="op">=</span>${cell(parts[2])}`;
+}
+function keysHTML(){
+  const k = (c, cls = '') => `<button class="k ${cls}" data-k="${c}">${c === 'del' ? '⌫' : c === 'ok' ? '✓' : c}</button>`;
+  return [1,2,3,4,5,6,7,8,9].map(n => k(n)).join('') + k('del', 'fn') + k(0) + k('ok', 'go');
+}
+function renderPlay(){
+  const it = R.queue[R.idx];
+  screen.innerHTML = `
+  <div class="play fade">
+    <div class="ptop">
+      <button class="xbtn" id="quit" aria-label="Zakończ">✕</button>
+      <div class="pbar"><i id="pbar"></i></div>
+      <div class="combo" id="combo"></div>
+    </div>
+    <div class="qwrap">
+      <div class="qlabel">${it.type === 'result' ? 'Ile to jest?' : 'Jakiej liczby brakuje?'}</div>
+      <div class="q" id="q">${qHTML(it)}</div>
+      <div class="fb" id="fb"></div>
+    </div>
+    <div class="keys" id="keys">${keysHTML()}</div>
+  </div>`;
+  R.t0 = Date.now(); R.input = ''; R.locked = false;
+  updateProgress();
+  $('#quit').onclick = () => {
+    if(R.answered === 0 || confirm('Przerwać rundę? Odpowiedzi, które już dałeś, zostaną zapisane.')) go('home');
+  };
+  $('#keys').onclick = e => { const b = e.target.closest('.k'); if(b) press(b.dataset.k); };
+}
+function updateProgress(){
+  $('#pbar').style.width = (R.idx / R.queue.length * 100) + '%';
+  const c = $('#combo');
+  c.textContent = R.combo >= 2 ? `🔥 ${R.combo}` : '';
+}
+function setBlank(){
+  const b = $('#blank'); if(!b) return;
+  b.textContent = R.input;
+  b.classList.toggle('empty', R.input === '');
+}
+function press(k){
+  if(!R) return;
+  if(R.locked){ if(k === 'ok' || k === 'next') nextQ(); return; }
+  if(k === 'del') R.input = R.input.slice(0, -1);
+  else if(k === 'ok'){ if(R.input !== '') return submit(); }
+  else if(R.input.length < 3) R.input += k;
+  setBlank();
+}
+function submit(){
+  const it = R.queue[R.idx], given = +R.input;
+  const ok = given === it.ans, secs = (Date.now() - R.t0) / 1000;
+  R.locked = true; R.answered++;
+  const blank = $('#blank'), fb = $('#fb');
+  blank.classList.remove('empty'); blank.classList.add(ok ? 'ok' : 'bad');
+
+  // zapis: dzień
+  const k = todayKey(); const rec = S.days[k] || (S.days[k] = {n: 0, met: false});
+  rec.n++;
+  if(!rec.met && rec.n >= S.settings.goal){ rec.met = true; R.metNow = true; }
+
+  // zapis: fakt (retry nie wpływa na opanowanie)
+  if(!it.retry){
+    const fk = `${it.a}×${it.b}`;
+    const f = S.facts[fk] || (S.facts[fk] = {a: 0, c: 0, box: 0});
+    f.a++; if(ok){ f.c++; f.box = Math.min(5, f.box + 1); } else f.box = 0;
+  }
+
+  if(ok){
+    let gain = it.retry ? 3 : 10;
+    let note = '';
+    if(!it.retry){
+      R.correct++; R.combo++; R.maxCombo = Math.max(R.maxCombo, R.combo);
+      if(secs <= 4){ gain += 5; note = '⚡ szybko! +5'; }
+      if(R.combo % 5 === 0){ gain += 10; note = `🔥 Combo ×${R.combo}! +10`; sfx.combo(); } else sfx.ok();
+    } else sfx.ok();
+    R.xp += gain; S.xp += gain;
+    fb.className = 'fb ok';
+    fb.innerHTML = `<div>${['Super!','Dobrze!','Tak jest!','Brawo!','Świetnie!'][rand(5)]} +${gain} XP${note ? `<small>${note}</small>` : ''}</div>`;
+    save();
+    setTimeout(() => { if(R && R.locked && R.queue[R.idx] === it) nextQ(); }, 750);
+  }else{
+    R.combo = 0; sfx.bad();
+    if(!it.retry){
+      R.mistakes++;
+      R.wrongList.push(`${it.a} × ${it.b} = ${it.p}`);
+      R.queue.push(Object.assign({}, it, {retry: true}));  // powtórka na końcu rundy
+    }
+    fb.className = 'fb bad';
+    fb.innerHTML = `<div>Poprawna odpowiedź: ${it.ans}<small>${it.a} × ${it.b} = ${it.p} – zapamiętaj i spróbujemy jeszcze raz</small></div>`;
+    $('#keys').innerHTML = `<button class="k next" data-k="next">Dalej →</button>`;
+    save();
+  }
+  updateProgress();
+}
+function nextQ(){
+  if(!R) return;
+  R.idx++;
+  if(R.idx >= R.queue.length) return finishRound();
+  renderPlay();
+}
+document.addEventListener('keydown', e => {
+  if(!R || !$('#keys')) return;
+  if(/^[0-9]$/.test(e.key)) press(e.key);
+  else if(e.key === 'Backspace') press('del');
+  else if(e.key === 'Enter') press('ok');
+});
+
+/* ───────────── Wynik rundy ───────────── */
+function confetti(n = 40){
+  const em = ['🎉','⭐','✨','🔥','🎊','💜'];
+  for(let i = 0; i < n; i++){
+    const s = document.createElement('span');
+    s.className = 'confetti'; s.textContent = em[rand(em.length)];
+    s.style.left = Math.random() * 100 + 'vw';
+    s.style.animationDuration = (1.6 + Math.random() * 1.8) + 's';
+    s.style.animationDelay = Math.random() * .6 + 's';
+    s.style.fontSize = (16 + Math.random() * 16) + 'px';
+    document.body.appendChild(s);
+    setTimeout(() => s.remove(), 4500);
+  }
+}
+function toast(msg){
+  const t = document.createElement('div'); t.className = 'toast'; t.textContent = msg;
+  $('#toasts').appendChild(t); setTimeout(() => t.remove(), 3100);
+}
+function finishRound(){
+  const r = R, before = levelInfo().n;
+  const acc = r.correct / ROUND_SIZE;
+  const stars = r.mistakes === 0 ? 3 : acc >= .7 ? 2 : 1;
+  const bonus = stars * 10 + (r.mistakes === 0 ? 20 : 0);
+  r.xp += bonus; S.xp += bonus;
+  S.rounds[r.mode] = (S.rounds[r.mode] || 0) + 1;
+  const st = streakInfo();
+  S.best = Math.max(S.best || 0, st.cur);
+  const fresh = checkBadges({mistakes: r.mistakes});
+  S.best = Math.max(S.best, streakInfo().cur);
+  save();
+  const after = levelInfo();
+  const leveled = after.n > before;
+  const tr = todayRec(), goal = S.settings.goal;
+
+  nav.classList.add('hide');
+  screen.innerHTML = `
+  <div class="res stack fade">
+    <div class="stars">${[1,2,3].map(i => `<span class="${i <= stars ? 'on' : ''}">⭐</span>`).join('')}</div>
+    <h2>${stars === 3 ? 'Perfekcyjnie!' : stars === 2 ? 'Świetna robota!' : 'Dobra robota, ćwiczymy dalej!'}</h2>
+    <div class="pills">
+      <div class="pill">${r.correct}/${ROUND_SIZE}<small>za pierwszym razem</small></div>
+      <div class="pill">+${r.xp}<small>XP</small></div>
+      <div class="pill">🔥 ${r.maxCombo}<small>najdłuższe combo</small></div>
+    </div>
+    ${r.metNow ? `<div class="banner">🎉 Cel dnia osiągnięty!<br><span style="font-size:14px">Seria: ${streakInfo().cur} ${daysWord(streakInfo().cur)} 🔥</span></div>` : ''}
+    ${leveled ? `<div class="banner" style="background:linear-gradient(135deg,#6c4cff,#9b5cff)">⬆️ Nowy poziom: ${after.n} – ${titleFor(after.n)}!</div>` : ''}
+    ${fresh.length ? `<div class="card" style="text-align:left"><b>Nowe odznaki!</b>${fresh.map(b => `<div class="nb"><span class="e">${b.e}</span><div><b>${b.t}</b><small>${b.d}</small></div></div>`).join('')}</div>` : ''}
+    ${r.wrongList.length ? `<div class="card"><div class="sec" style="margin:0 0 4px">Do powtórki</div><div class="mist">${r.wrongList.map(w => `<span>${w}</span>`).join('')}</div></div>` : ''}
+    <div class="muted" style="font-size:13px;font-weight:700">Dziś: ${tr.n} / ${goal} ${tasksWord(goal)}</div>
+    <button class="cta" id="again">Jeszcze raz</button>
+    <button class="cta sec2" id="home">Menu</button>
+  </div>`;
+  $('#again').onclick = () => startRound(r.mode);
+  $('#home').onclick = () => go('home');
+  if(stars === 3 || r.metNow || leveled) { confetti(); sfx.win(); }
+  else if(fresh.length) sfx.badge();
+  else sfx.win();
+  fresh.forEach((b, i) => setTimeout(() => { toast(`${b.e} Odznaka: ${b.t}`); sfx.badge(); }, 600 + i * 900));
+  if(leveled) toast(`⬆️ Poziom ${after.n}!`);
+  R = null;
+}
+
+/* ───────────── Statystyki ───────────── */
+function factLevel(a, b){
+  const f = S.facts[`${a}×${b}`];
+  if(!f) return 0;
+  return f.box === 0 ? 1 : f.box === 1 ? 2 : f.box === 2 ? 3 : f.box < 5 ? 4 : 5;
+}
+function renderStats(){
+  const goal = S.settings.goal, st = streakInfo();
+  const facts = Object.entries(S.facts);
+  const att = facts.reduce((s, [, f]) => s + f.a, 0), cor = facts.reduce((s, [, f]) => s + f.c, 0);
+  const acc = att ? Math.round(cor / att * 100) : 0;
+  const total = totalTasks(), tr = todayRec();
+
+  // wykres – 14 dni
+  const N = 14, today = new Date(), days = [];
+  for(let i = N - 1; i >= 0; i--) days.push(addDays(today, -i));
+  const max = Math.max(goal, ...days.map(d => dayRec(keyOf(d)).n), 1);
+  const avg = Math.round(days.reduce((s, d) => s + dayRec(keyOf(d)).n, 0) / N);
+  const bars = days.map(d => {
+    const k = keyOf(d), r = dayRec(k), h = r.n / max * 100;
+    return `<div class="col"><div class="val" style="bottom:calc(${h}% + 3px)">${r.n || ''}</div><div class="bar ${r.met ? 'met' : ''} ${k === todayKey() ? 'today' : ''}" style="height:${h}%"></div></div>`;
+  }).join('');
+  const labels = days.map(d => `<span>${d.getDate()}<br>${DOW[d.getDay()]}</span>`).join('');
+
+  // siatka mistrzostwa 10×10
+  let grid = '<div class="h"></div>' + [1,2,3,4,5,6,7,8,9,10].map(b => `<div class="h">${b}</div>`).join('');
+  for(let a = 1; a <= 10; a++){
+    grid += `<div class="h">${a}</div>`;
+    for(let b = 1; b <= 10; b++) grid += `<button class="c l${factLevel(a, b)} ${selCell === `${a}×${b}` ? 'sel' : ''}" data-f="${a}×${b}" aria-label="${a} razy ${b}"></button>`;
+  }
+  // najtrudniejsze
+  const weak = facts.filter(([, f]) => f.a >= 2 && f.box <= 1 && f.a - f.c > 0)
+    .sort((x, y) => (y[1].a - y[1].c) / y[1].a - (x[1].a - x[1].c) / x[1].a || y[1].a - x[1].a)
+    .slice(0, 6).map(([k]) => k);
+
+  screen.innerHTML = `
+  <div class="stack">
+    <h1 style="font-size:24px;font-weight:900">Statystyki</h1>
+    <div class="tiles">
+      <div class="tile"><div class="v">🔥 ${st.cur}</div><div class="tk">Seria (dni)</div></div>
+      <div class="tile"><div class="v">🏆 ${st.best}</div><div class="tk">Rekord serii</div></div>
+      <div class="tile"><div class="v">${tr.n}</div><div class="tk">Zadań dzisiaj</div></div>
+      <div class="tile"><div class="v">${total}</div><div class="tk">Zadań łącznie</div></div>
+      <div class="tile"><div class="v">${acc}%</div><div class="tk">Skuteczność</div></div>
+      <div class="tile"><div class="v">${masteredCount()}<span style="font-size:15px;color:var(--muted)"> / 100</span></div><div class="tk">Opanowane działania</div></div>
+    </div>
+
+    <div class="card">
+      <div class="row between"><h3 style="font-size:16px;font-weight:800">Zadania dziennie</h3><span class="muted" style="font-size:12px;font-weight:700">śr. ${avg} / dzień</span></div>
+      <div class="chart" id="chart">${bars}<div class="goalline" style="bottom:calc((100% - 18px) * ${goal / max});"><em>cel ${goal}</em></div></div>
+      <div class="xl">${labels}</div>
+      <div class="legend"><span><i style="background:linear-gradient(180deg,var(--flame2),var(--flame))"></i>cel osiągnięty</span><span><i style="background:#cfc6ff"></i>poniżej celu</span></div>
+    </div>
+
+    <div class="card">
+      <h3 style="font-size:16px;font-weight:800">Mapa opanowania</h3>
+      <p class="hint" style="margin-top:2px">Wiersz × kolumna. Dotknij pola, żeby zobaczyć szczegóły.</p>
+      <div class="grid" id="grid">${grid}</div>
+      <div class="info" id="info">&nbsp;</div>
+      <div class="legend"><span><i style="background:#eceaf6"></i>nie ćwiczone</span><span><i style="background:#fca5a5"></i>trudne</span><span><i style="background:#fde68a"></i>w trakcie</span><span><i style="background:#22c55e"></i>opanowane</span></div>
+    </div>
+
+    ${weak.length ? `<div class="card"><h3 style="font-size:16px;font-weight:800">Najtrudniejsze teraz</h3><div class="weak">${weak.map(k => { const [a, b] = k.split('×'); return `<span>${a} × ${b}</span>`; }).join('')}</div></div>` : ''}
+
+    <div class="card">
+      <h3 style="font-size:16px;font-weight:800">Odznaki <span class="muted" style="font-size:13px">${Object.keys(S.badges).length} / ${BADGES.length}</span></h3>
+      <div class="badges">${BADGES.map(b => `<div class="bd ${S.badges[b.id] ? 'got' : ''}"><div class="e">${b.e}</div><b>${b.t}</b><small>${b.d}</small></div>`).join('')}</div>
+    </div>
+  </div>`;
+  $$('#grid .c').forEach(c => c.onclick = () => {
+    selCell = c.dataset.f;
+    $$('#grid .c').forEach(x => x.classList.toggle('sel', x === c));
+    const [a, b] = selCell.split('×').map(Number), f = S.facts[selCell];
+    $('#info').innerHTML = `${a} × ${b} = ${a * b} · ` + (f ? `poprawnie ${f.c} z ${f.a}` : 'jeszcze nie ćwiczone');
+  });
+  if(selCell) { const c = $(`#grid .c[data-f="${selCell}"]`); c && c.click(); }
+}
+
+/* ───────────── Ustawienia ───────────── */
+function renderSettings(){
+  const g = S.settings.goal;
+  screen.innerHTML = `
+  <div class="stack">
+    <h1 style="font-size:24px;font-weight:900">Ustawienia</h1>
+    <div class="card">
+      <div class="opt"><b>Dzienny cel</b>
+        <div class="seg" id="goal">${[10,20,30,50].map(n => `<button data-g="${n}" class="${n === g ? 'on' : ''}">${n}</button>`).join('')}</div></div>
+      <p class="hint" style="margin-top:8px">Dzień wlicza się do serii 🔥, gdy zrobisz co najmniej tyle zadań. Zmiana celu nie zmienia dni, które już zaliczyłeś.</p>
+    </div>
+    <div class="card">
+      <div class="opt"><b>Dźwięki i wibracje</b><button class="sw ${S.settings.sound ? 'on' : ''}" id="snd" aria-label="Dźwięki"></button></div>
+    </div>
+    <div class="card">
+      <b>Jak to działa?</b>
+      <p class="hint" style="margin-top:6px">• Runda to 10 zadań. Błędne zadanie wraca na koniec rundy.<br>
+      • Aplikacja częściej losuje działania, które sprawiają Ci trudność.<br>
+      • Za poprawne odpowiedzi dostajesz XP (więcej za szybkość i combo), a XP daje kolejne poziomy.<br>
+      • Działanie jest „opanowane”, gdy odpowiesz na nie poprawnie kilka razy z rzędu.</p>
+    </div>
+    <div class="card">
+      <b>Instalacja na telefonie</b>
+      <p class="hint" style="margin-top:6px">Otwórz stronę w przeglądarce telefonu i wybierz <b>„Dodaj do ekranu głównego”</b> (iPhone: Udostępnij → Do ekranu początkowego; Android: menu ⋮ → Zainstaluj aplikację). Potem działa jak zwykła aplikacja, także bez internetu.</p>
+    </div>
+    <button class="danger" id="reset">Wyzeruj wszystkie postępy</button>
+    <p class="hint" style="text-align:center">Dane są zapisane tylko na tym urządzeniu.</p>
+  </div>`;
+  $$('#goal button').forEach(b => b.onclick = () => { S.settings.goal = +b.dataset.g; save(); renderSettings(); });
+  $('#snd').onclick = () => { S.settings.sound = !S.settings.sound; save(); renderSettings(); if(S.settings.sound) sfx.ok(); };
+  $('#reset').onclick = () => {
+    if(confirm('Na pewno wyzerować serię, statystyki i odznaki? Tego nie da się cofnąć.')){
+      const keep = S.settings; S = defaults(); S.settings = keep; save(); go('home');
+    }
+  };
+}
+
+/* ───────────── Start ───────────── */
+go('home');
+if('serviceWorker' in navigator && location.protocol !== 'file:'){
+  window.addEventListener('load', () => navigator.serviceWorker.register('sw.js').catch(() => {}));
+}
+// po powrocie do aplikacji w kolejnym dniu – odśwież ekran główny
+document.addEventListener('visibilitychange', () => { if(!document.hidden && !R && tab === 'home') renderHome(); });
+})();
+</script>
+</body>
+</html>
