@@ -82,6 +82,27 @@ h1,h2,h3,p{margin:0}
 .chip.all{font-size:14px}
 .chip:active{transform:translateY(2px)}
 
+/* zestawy i zakres */
+.psets{display:flex;flex-wrap:wrap;gap:8px}
+.pset{flex:1 1 calc(33% - 8px);text-align:left;padding:10px 12px;border-radius:16px;background:#fff;border:2px solid var(--line)}
+.pset b{display:block;font-size:14px;font-weight:900}
+.pset span{display:block;font-size:11px;font-weight:700;color:var(--muted);margin-top:1px;white-space:nowrap}
+.pset.on{background:var(--primary);border-color:var(--primary);color:#fff;box-shadow:0 4px 0 #4a30c8}
+.pset.on span{color:#e4dcff}
+.pset.focus b{color:var(--bad)}
+.pset.focus.on{background:var(--bad);border-color:var(--bad);box-shadow:0 4px 0 #9f1239}
+.pset.focus.on b{color:#fff}
+.pset.off{opacity:.55}
+.range{display:flex;gap:10px}
+.step{flex:1;display:flex;align-items:center;justify-content:space-between;background:#fff;border:2px solid var(--line);border-radius:16px;padding:6px 8px 6px 14px}
+.step em{font-style:normal;font-size:12px;font-weight:800;color:var(--muted);text-transform:uppercase;letter-spacing:.6px}
+.step .ctl{display:flex;align-items:center;gap:4px}
+.step .ctl b{min-width:30px;text-align:center;font-size:22px;font-weight:900}
+.step .ctl button{width:36px;height:36px;border-radius:12px;background:var(--primary-soft);color:var(--primary);font-size:22px;font-weight:900;line-height:1}
+.step .ctl button:disabled{opacity:.3}
+.note{font-size:12.5px;font-weight:700;color:var(--muted);margin:8px 4px 0}
+.chips.dim .chip.on{background:#c9bfff;border-color:#c9bfff;box-shadow:none}
+
 /* mode buttons */
 .modes{display:grid;gap:12px}
 .mode{display:flex;align-items:center;gap:14px;text-align:left;width:100%;padding:16px;border-radius:22px;color:#fff;
@@ -237,7 +258,7 @@ const defaults = () => ({
   bestRun: 0,          // rekord serii (wszech czasów)
   rounds: {result: 0, missing: 0, mix: 0},
   badges: {},          // id -> data zdobycia
-  settings: {tables: [2,3,4,5,6,7,8,9,10], goal: 20, sound: true}
+  settings: {tables: [2,3,4,5,6,7,8,9,10], bFrom: 1, bTo: 10, focus: false, goal: 20, sound: true}
 });
 function load(){
   try{
@@ -348,11 +369,24 @@ function makeQuestion(a, b, mode){
   const hide = Math.random() < .5 ? 'b' : 'a';
   return {a, b, p: a*b, type, hide, ans: hide === 'b' ? b : a};
 }
-function buildQueue(mode){
-  const pool = [];
-  for(const a of S.settings.tables) for(let b = 1; b <= 10; b++) pool.push({a, b, w: weightOf(a, b)});
+/* działania, które jeszcze nie wchodzą (próbowane, ale nieopanowane) */
+const WEAK_MIN = 3;
+function weakFacts(){
+  return Object.entries(S.facts).filter(([, f]) => f.a >= 1 && f.box <= 2)
+    .map(([k]) => { const [a, b] = k.split('×').map(Number); return {a, b}; });
+}
+function focusActive(){ return !!S.settings.focus && weakFacts().length >= WEAK_MIN; }
+function candidates(){
+  if(focusActive()) return weakFacts();
   const out = [];
-  while(out.length < ROUND_SIZE && pool.length){
+  for(const a of S.settings.tables) for(let b = S.settings.bFrom; b <= S.settings.bTo; b++) out.push({a, b});
+  return out;
+}
+function buildQueue(mode){
+  const base = candidates(), out = [];
+  let pool = [];
+  while(out.length < ROUND_SIZE){
+    if(!pool.length) pool = base.map(x => ({a: x.a, b: x.b, w: weightOf(x.a, x.b)}));  // mała pula → powtórki
     const sum = pool.reduce((s, x) => s + x.w, 0);
     let r = Math.random() * sum, i = 0;
     for(; i < pool.length - 1; i++){ r -= pool[i].w; if(r <= 0) break; }
@@ -386,6 +420,12 @@ function render(){
 }
 
 /* ───────────── Ekran główny ───────────── */
+const PRESETS = [
+  {id:'easy', t:'Łatwe',  d:'2 · 5 · 10',        tables:[2,5,10],    b:[1,10]},
+  {id:'mid',  t:'Średnie', d:'3 · 4 · 6',        tables:[3,4,6],     b:[1,10]},
+  {id:'hard', t:'Trudne',  d:'6–9 × 6–9',        tables:[6,7,8,9],   b:[6,9]},
+  {id:'all',  t:'Pełna tabliczka', d:'2–10 × 1–10', tables:[2,3,4,5,6,7,8,9,10], b:[1,10]},
+];
 function ringSVG(pct, color = '#6c4cff'){
   const r = 36, c = 2 * Math.PI * r, off = c * (1 - Math.min(pct, 1));
   return `<svg width="84" height="84" viewBox="0 0 84 84"><circle cx="42" cy="42" r="${r}" fill="none" stroke="#ece8ff" stroke-width="10"/>
@@ -397,8 +437,15 @@ function renderHome(){
   const msg = st.cur === 0 ? 'Odpowiedz poprawnie, żeby zacząć serię!'
     : st.cur >= st.best && st.best >= 5 ? 'To Twój rekord! Nie pomyl się!'
     : 'Nie pomyl się, żeby ją przedłużyć!';
-  const tablesOn = S.settings.tables;
+  const tablesOn = S.settings.tables, {bFrom, bTo} = S.settings;
+  const weakN = weakFacts().length, focusOn = focusActive();
+  if(S.settings.focus && !focusOn){ S.settings.focus = false; save(); }
   const allOn = tablesOn.length === 9;
+  const same = (x, y) => x.length === y.length && x.every((v, i) => v === y[i]);
+  const psets = PRESETS.map(pr => {
+    const on = !focusOn && same(pr.tables, tablesOn) && pr.b[0] === bFrom && pr.b[1] === bTo;
+    return `<button class="pset ${on ? 'on' : ''}" data-p="${pr.id}"><b>${pr.t}</b><span>${pr.d}</span></button>`;
+  }).join('') + `<button class="pset focus ${focusOn ? 'on' : ''} ${weakN < WEAK_MIN ? 'off' : ''}" data-p="focus"><b>🎯 Moje trudne</b><span>${weakN >= WEAK_MIN ? weakN + ' ' + (weakN === 1 ? 'działanie' : 'działań') : 'najpierw poćwicz'}</span></button>`;
   screen.innerHTML = `
   <div class="stack">
     <div class="top">
@@ -430,10 +477,21 @@ function renderHome(){
     </div>
 
     <div>
-      <div class="sec">Które tabliczki ćwiczymy?</div>
-      <div class="chips" id="chips">
+      <div class="sec">Zestaw</div>
+      <div class="psets" id="psets">${psets}</div>
+      ${focusOn ? `<div class="note">Ćwiczysz tylko działania, które jeszcze Ci nie wychodzą. Wybierz tabliczki poniżej, żeby wrócić do zwykłego losowania.</div>` : ''}
+    </div>
+
+    <div>
+      <div class="sec">Pierwsza liczba (tabliczka)</div>
+      <div class="chips ${focusOn ? 'dim' : ''}" id="chips">
         ${[2,3,4,5,6,7,8,9,10].map(n => `<button class="chip ${tablesOn.includes(n) ? 'on' : ''}" data-n="${n}">${n}</button>`).join('')}
         <button class="chip all ${allOn ? 'on' : ''}" data-n="all">Wszystkie</button>
+      </div>
+      <div class="sec" style="margin-top:14px">Druga liczba (mnożnik)</div>
+      <div class="range" id="range">
+        <div class="step"><em>od</em><div class="ctl"><button data-s="from-" ${bFrom <= 1 ? 'disabled' : ''}>−</button><b>${bFrom}</b><button data-s="from+" ${bFrom >= bTo ? 'disabled' : ''}>+</button></div></div>
+        <div class="step"><em>do</em><div class="ctl"><button data-s="to-" ${bTo <= bFrom ? 'disabled' : ''}>−</button><b>${bTo}</b><button data-s="to+" ${bTo >= 10 ? 'disabled' : ''}>+</button></div></div>
       </div>
     </div>
 
@@ -446,7 +504,27 @@ function renderHome(){
       </div>
     </div>
   </div>`;
+  $$('#psets .pset').forEach(c => c.onclick = () => {
+    const id = c.dataset.p;
+    if(id === 'focus'){
+      if(weakN < WEAK_MIN){ toast('🎯 Najpierw poćwicz trochę – zbieram Twoje trudne działania'); return; }
+      S.settings.focus = true;
+    }else{
+      const pr = PRESETS.find(x => x.id === id);
+      S.settings.tables = pr.tables.slice(); S.settings.bFrom = pr.b[0]; S.settings.bTo = pr.b[1]; S.settings.focus = false;
+    }
+    save(); renderHome();
+  });
+  $$('#range button').forEach(c => c.onclick = () => {
+    const st = S.settings, k = c.dataset.s;
+    if(k === 'from-') st.bFrom = Math.max(1, st.bFrom - 1);
+    if(k === 'from+') st.bFrom = Math.min(st.bTo, st.bFrom + 1);
+    if(k === 'to-') st.bTo = Math.max(st.bFrom, st.bTo - 1);
+    if(k === 'to+') st.bTo = Math.min(10, st.bTo + 1);
+    st.focus = false; save(); renderHome();
+  });
   $$('#chips .chip').forEach(c => c.onclick = () => {
+    S.settings.focus = false;
     const v = c.dataset.n;
     if(v === 'all') S.settings.tables = [2,3,4,5,6,7,8,9,10];
     else{

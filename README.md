@@ -7,7 +7,8 @@ Aplikacja (PWA) do nauki tabliczki mnożenia – działa na telefonie, także of
 - **Dzienny cel** – domyślnie 20 zadań (do wyboru 10/20/30/50), z pierścieniem postępu
 - **Statystyki**: zadania dziennie i najdłuższa seria dziennie (wykresy z 14 dni), skuteczność, rekord serii, mapa opanowania 10×10, najtrudniejsze działania
 - **Tryby**: „Jaki wynik?” (`7 × 8 = ?`), „Czego brakuje?” (`7 × ? = 56` lub `? × 8 = 56`) i Mix
-- Wybór tabliczek do ćwiczenia (2–10)
+- Wybór liczb: tabliczki (pierwsza liczba 2–10) oraz zakres drugiej liczby (od–do, 1–10)
+- Gotowe zestawy: Łatwe, Średnie, Trudne, Pełna tabliczka oraz 🎯 „Moje trudne” (tylko działania, które jeszcze Ci nie wychodzą)
 - XP, poziomy, combo, bonus za szybkość, 12 odznak
 - Inteligentne losowanie: trudniejsze działania pojawiają się częściej; błędne zadanie wraca na koniec rundy
 - Dane zapisują się lokalnie na urządzeniu (`localStorage`)

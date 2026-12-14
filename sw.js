@@ -1,5 +1,5 @@
 // Offline: najpierw cache, a w tle odświeżanie. Zmień VERSION przy aktualizacji aplikacji.
-const VERSION = 'mnozuczki-v2';
+const VERSION = 'mnozuczki-v3';
 const FILES = ['./', './index.html', './manifest.json', './icons/icon.svg',
   './icons/icon-192.png', './icons/icon-512.png', './icons/icon-maskable-512.png', './icons/apple-touch-icon.png'];
 
