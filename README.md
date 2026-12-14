@@ -3,8 +3,9 @@
 Aplikacja (PWA) do nauki tabliczki mnożenia – działa na telefonie, także offline.
 
 ## Funkcje
-- **Seria dni** 🔥 – dzień się liczy, gdy wykonasz dzienny cel (domyślnie 20 zadań, do wyboru 10/20/30/50)
-- **Statystyki**: zadania dziennie (wykres z 14 dni), skuteczność, rekord serii, mapa opanowania 10×10, najtrudniejsze działania
+- **Seria** 🔥 – liczba poprawnych odpowiedzi z rzędu; pomyłka zeruje serię. Zapisywany jest rekord oraz najdłuższa seria każdego dnia
+- **Dzienny cel** – domyślnie 20 zadań (do wyboru 10/20/30/50), z pierścieniem postępu
+- **Statystyki**: zadania dziennie i najdłuższa seria dziennie (wykresy z 14 dni), skuteczność, rekord serii, mapa opanowania 10×10, najtrudniejsze działania
 - **Tryby**: „Jaki wynik?” (`7 × 8 = ?`), „Czego brakuje?” (`7 × ? = 56` lub `? × 8 = 56`) i Mix
 - Wybór tabliczek do ćwiczenia (2–10)
 - XP, poziomy, combo, bonus za szybkość, 12 odznak

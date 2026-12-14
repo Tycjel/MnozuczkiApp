@@ -58,14 +58,12 @@ h1,h2,h3,p{margin:0}
 .streak .flame{font-size:54px;line-height:1;filter:drop-shadow(0 4px 6px rgba(0,0,0,.2))}
 .streak .n{font-size:46px;font-weight:900;line-height:1;letter-spacing:-1px}
 .streak .lbl{font-weight:800;font-size:15px;opacity:.95}
-.streak .msg{font-size:13px;font-weight:600;opacity:.95;margin-top:2px}
-.week{display:flex;justify-content:space-between;margin-top:14px;gap:4px}
-.week .d{flex:1;text-align:center;font-size:11px;font-weight:800;opacity:.95}
-.week .dot{margin:5px auto 0;width:32px;height:32px;border-radius:50%;display:grid;place-items:center;font-size:16px;
+.streak .msg{font-size:13px;font-weight:600;opacity:.95;margin-top:6px}
+.srow{display:flex;gap:10px;margin-top:14px}
+.sbox{flex:1;background:rgba(255,255,255,.25);border-radius:16px;padding:10px 12px}
+.sbox b{display:block;font-size:26px;font-weight:900;line-height:1.1}
+.sbox span{font-size:12px;font-weight:700;opacity:.95}
   background:rgba(255,255,255,.28);border:2px solid transparent}
-.week .dot.met{background:#fff;color:var(--flame)}
-.week .dot.today{border-color:#fff}
-.week .dot.future{opacity:.5}
 
 /* ring */
 .goal{display:flex;align-items:center;gap:16px}
@@ -104,7 +102,7 @@ h1,h2,h3,p{margin:0}
 .chart{display:flex;align-items:flex-end;gap:5px;height:150px;position:relative;margin-top:8px;padding-top:18px}
 .chart .col{flex:1;height:100%;position:relative;z-index:1}
 .chart .bar{position:absolute;left:0;right:0;bottom:0;border-radius:7px 7px 3px 3px;background:#cfc6ff;min-height:3px;transition:height .5s}
-.chart .bar.met{background:linear-gradient(180deg,var(--flame2),var(--flame))}
+.chart .bar.met,.chart .bar.hot{background:linear-gradient(180deg,var(--flame2),var(--flame))}
 .chart .bar.today{outline:2px solid var(--primary);outline-offset:1px}
 .chart .val{position:absolute;left:-4px;right:-4px;text-align:center;font-size:10px;font-weight:800;color:var(--muted);line-height:13px}
 .chart .goalline{position:absolute;left:0;right:0;border-top:2px dashed var(--primary);opacity:.45;z-index:0}
@@ -153,7 +151,7 @@ h1,h2,h3,p{margin:0}
 .xbtn{width:40px;height:40px;border-radius:50%;background:#fff;font-size:18px;font-weight:900;color:var(--muted);box-shadow:0 2px 0 var(--line)}
 .pbar{flex:1;height:16px;border-radius:99px;background:var(--primary-soft);overflow:hidden}
 .pbar i{display:block;height:100%;width:0;border-radius:99px;background:linear-gradient(90deg,#34d399,#22c55e);transition:width .35s}
-.combo{min-width:58px;text-align:right;font-weight:900;color:var(--flame);font-size:18px;white-space:nowrap}
+.combo{min-width:64px;text-align:right;font-weight:900;color:var(--flame);font-size:18px;white-space:nowrap}
 .combo.pop{animation:pop .3s}
 .qwrap{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:16px;min-height:0}
 .qlabel{font-size:15px;font-weight:800;color:var(--muted);text-transform:uppercase;letter-spacing:.8px}
@@ -232,10 +230,11 @@ h1,h2,h3,p{margin:0}
 /* ───────────── Dane i zapis ───────────── */
 const KEY = 'mnozuczki.v1';
 const defaults = () => ({
-  days: {},            // 'RRRR-MM-DD' -> {n: liczba zadań, met: cel osiągnięty}
+  days: {},            // 'RRRR-MM-DD' -> {n: liczba zadań, met: cel dzienny, best: najdłuższa seria tego dnia}
   facts: {},           // 'a×b' -> {a: próby, c: poprawne, box: 0-5}
   xp: 0,
-  best: 0,
+  run: 0,              // aktualna seria poprawnych odpowiedzi z rzędu
+  bestRun: 0,          // rekord serii (wszech czasów)
   rounds: {result: 0, missing: 0, mix: 0},
   badges: {},          // id -> data zdobycia
   settings: {tables: [2,3,4,5,6,7,8,9,10], goal: 20, sound: true}
@@ -267,30 +266,13 @@ function plural(n, one, few, many){
   return (m10 >= 2 && m10 <= 4 && !(m100 >= 12 && m100 <= 14)) ? few : many;
 }
 const tasksWord = n => plural(n, 'zadanie', 'zadania', 'zadań');
-const daysWord = n => plural(n, 'dzień', 'dni', 'dni');
-const dayRec = k => S.days[k] || {n: 0, met: false};
+const dayRec = k => S.days[k] || {n: 0, met: false, best: 0};
 const todayRec = () => dayRec(todayKey());
 const totalTasks = () => Object.values(S.days).reduce((s, d) => s + d.n, 0);
 const rand = n => Math.floor(Math.random() * n);
 
-/* seria: kolejne dni z osiągniętym celem; dzisiejszy dzień jeszcze nie przerywa serii */
-function streakInfo(){
-  const t = new Date();
-  let cursor = dayRec(keyOf(t)).met ? t : addDays(t, -1);
-  let cur = 0;
-  while(dayRec(keyOf(cursor)).met){ cur++; cursor = addDays(cursor, -1); }
-  // najlepsza seria z historii
-  const keys = Object.keys(S.days).filter(k => S.days[k].met).sort();
-  let best = 0, run = 0, prev = null;
-  for(const k of keys){
-    const [y,m,d] = k.split('-').map(Number);
-    const dt = new Date(y, m-1, d, 12);
-    run = (prev && keyOf(addDays(prev, 1)) === k) ? run + 1 : 1;
-    prev = dt; best = Math.max(best, run);
-  }
-  best = Math.max(best, S.best || 0, cur);
-  return {cur, best, todayMet: dayRec(keyOf(t)).met};
-}
+/* seria = poprawne odpowiedzi z rzędu; błąd zeruje; zapisujemy najdłuższą serię każdego dnia */
+const runInfo = () => ({cur: S.run || 0, today: todayRec().best || 0, best: S.bestRun || 0});
 
 /* poziomy */
 const xpForLevel = n => 50 * n * (n - 1);
@@ -337,9 +319,9 @@ const BADGES = [
   {id:'t100',    e:'💯', t:'Setka',           d:'100 zadań',                    ok:() => totalTasks() >= 100},
   {id:'t500',    e:'🏅', t:'Pięćset!',        d:'500 zadań',                    ok:() => totalTasks() >= 500},
   {id:'t1000',   e:'🏆', t:'Tysiąc zadań',    d:'1000 zadań',                   ok:() => totalTasks() >= 1000},
-  {id:'s3',      e:'🔥', t:'Rozgrzewka',      d:'Seria 3 dni',                  ok:() => streakInfo().cur >= 3},
-  {id:'s7',      e:'☄️', t:'Tydzień ognia',   d:'Seria 7 dni',                  ok:() => streakInfo().cur >= 7},
-  {id:'s30',     e:'🌋', t:'Wulkan',          d:'Seria 30 dni',                 ok:() => streakInfo().cur >= 30},
+  {id:'r10',    e:'🔥', t:'Rozgrzewka',      d:'10 poprawnych z rzędu',        ok:() => S.bestRun >= 10},
+  {id:'r25',    e:'☄️', t:'Ogniste combo',   d:'25 poprawnych z rzędu',        ok:() => S.bestRun >= 25},
+  {id:'r50',    e:'🌋', t:'Wulkan',          d:'50 poprawnych z rzędu',        ok:() => S.bestRun >= 50},
   {id:'m25',     e:'🧠', t:'Pamięć słonia',   d:'Opanuj 25 działań',            ok:() => masteredCount() >= 25},
   {id:'m60',     e:'🦉', t:'Mądra sowa',      d:'Opanuj 60 działań',            ok:() => masteredCount() >= 60},
   {id:'m100',    e:'👑', t:'Król tabliczki',  d:'Opanuj wszystkie 100',         ok:() => masteredCount() >= 100},
@@ -409,25 +391,12 @@ function ringSVG(pct, color = '#6c4cff'){
   return `<svg width="84" height="84" viewBox="0 0 84 84"><circle cx="42" cy="42" r="${r}" fill="none" stroke="#ece8ff" stroke-width="10"/>
   <circle cx="42" cy="42" r="${r}" fill="none" stroke="${color}" stroke-width="10" stroke-linecap="round" stroke-dasharray="${c}" stroke-dashoffset="${off}" style="transition:stroke-dashoffset .8s"/></svg>`;
 }
-function weekStrip(){
-  const t = new Date(), mondayShift = (t.getDay() + 6) % 7;
-  const mon = addDays(t, -mondayShift);
-  const tk = keyOf(t);
-  let h = '';
-  for(let i = 0; i < 7; i++){
-    const d = addDays(mon, i), k = keyOf(d), met = dayRec(k).met;
-    const cls = ['dot', met ? 'met' : '', k === tk ? 'today' : '', k > tk ? 'future' : ''].join(' ');
-    h += `<div class="d">${DOW[d.getDay()]}<div class="${cls}">${met ? '🔥' : ''}</div></div>`;
-  }
-  return `<div class="week">${h}</div>`;
-}
 function renderHome(){
-  const st = streakInfo(), tr = todayRec(), lv = levelInfo(), goal = S.settings.goal;
+  const st = runInfo(), tr = todayRec(), lv = levelInfo(), goal = S.settings.goal;
   const left = Math.max(0, goal - tr.n);
-  let msg;
-  if(st.todayMet) msg = st.cur > 1 ? `Dzisiejszy cel zaliczony! Tak trzymaj!` : `Cel na dziś zaliczony – seria ruszyła!`;
-  else if(st.cur > 0) msg = `Zrób jeszcze ${left} ${tasksWord(left)}, żeby utrzymać serię!`;
-  else msg = `Zrób ${goal} ${tasksWord(goal)} dzisiaj i zacznij serię!`;
+  const msg = st.cur === 0 ? 'Odpowiedz poprawnie, żeby zacząć serię!'
+    : st.cur >= st.best && st.best >= 5 ? 'To Twój rekord! Nie pomyl się!'
+    : 'Nie pomyl się, żeby ją przedłużyć!';
   const tablesOn = S.settings.tables;
   const allOn = tablesOn.length === 9;
   screen.innerHTML = `
@@ -444,11 +413,13 @@ function renderHome(){
     <div class="card streak">
       <div class="big">
         <div class="flame">${st.cur > 0 ? '🔥' : '🕯️'}</div>
-        <div><div class="n">${st.cur}</div><div class="lbl">${st.cur === 1 ? 'dzień serii' : 'dni serii'}</div></div>
-        <div style="margin-left:auto;text-align:right;font-size:12px;font-weight:800;opacity:.95">Rekord<br><span style="font-size:20px">${st.best}</span></div>
+        <div><div class="n">${st.cur}</div><div class="lbl">poprawnych z rzędu</div></div>
       </div>
       <div class="msg">${msg}</div>
-      ${weekStrip()}
+      <div class="srow">
+        <div class="sbox"><b>${st.today}</b><span>najdłuższa dziś</span></div>
+        <div class="sbox"><b>🏆 ${st.best}</b><span>rekord</span></div>
+      </div>
     </div>
 
     <div class="card goal">
@@ -491,7 +462,7 @@ function renderHome(){
 /* ───────────── Runda ───────────── */
 function startRound(mode){
   R = {mode, queue: buildQueue(mode), idx: 0, input: '', locked: false, t0: Date.now(),
-       correct: 0, mistakes: 0, combo: 0, maxCombo: 0, xp: 0, wrongList: [], metNow: false, answered: 0};
+       correct: 0, mistakes: 0, maxRun: 0, newRecord: false, xp: 0, wrongList: [], metNow: false, answered: 0};
   nav.classList.add('hide');
   renderPlay();
 }
@@ -532,7 +503,8 @@ function renderPlay(){
 function updateProgress(){
   $('#pbar').style.width = (R.idx / R.queue.length * 100) + '%';
   const c = $('#combo');
-  c.textContent = R.combo >= 2 ? `🔥 ${R.combo}` : '';
+  c.textContent = `🔥 ${S.run || 0}`;
+  c.style.opacity = S.run ? 1 : .35;
 }
 function setBlank(){
   const b = $('#blank'); if(!b) return;
@@ -555,7 +527,7 @@ function submit(){
   blank.classList.remove('empty'); blank.classList.add(ok ? 'ok' : 'bad');
 
   // zapis: dzień
-  const k = todayKey(); const rec = S.days[k] || (S.days[k] = {n: 0, met: false});
+  const k = todayKey(); const rec = S.days[k] || (S.days[k] = {n: 0, met: false, best: 0});
   rec.n++;
   if(!rec.met && rec.n >= S.settings.goal){ rec.met = true; R.metNow = true; }
 
@@ -566,28 +538,33 @@ function submit(){
     f.a++; if(ok){ f.c++; f.box = Math.min(5, f.box + 1); } else f.box = 0;
   }
 
+  const prevRun = S.run || 0;
   if(ok){
+    S.run = prevRun + 1;                                   // seria rośnie przy każdej poprawnej odpowiedzi
+    rec.best = Math.max(rec.best || 0, S.run);             // najdłuższa seria tego dnia
+    if(S.run > (S.bestRun || 0)){ S.bestRun = S.run; if(S.run >= 5) R.newRecord = true; }
+    R.maxRun = Math.max(R.maxRun, S.run);
     let gain = it.retry ? 3 : 10;
     let note = '';
     if(!it.retry){
-      R.correct++; R.combo++; R.maxCombo = Math.max(R.maxCombo, R.combo);
+      R.correct++;
       if(secs <= 4){ gain += 5; note = '⚡ szybko! +5'; }
-      if(R.combo % 5 === 0){ gain += 10; note = `🔥 Combo ×${R.combo}! +10`; sfx.combo(); } else sfx.ok();
-    } else sfx.ok();
+    }
+    if(S.run % 5 === 0){ gain += 10; note = `🔥 Seria ${S.run}! +10`; sfx.combo(); } else sfx.ok();
     R.xp += gain; S.xp += gain;
     fb.className = 'fb ok';
     fb.innerHTML = `<div>${['Super!','Dobrze!','Tak jest!','Brawo!','Świetnie!'][rand(5)]} +${gain} XP${note ? `<small>${note}</small>` : ''}</div>`;
     save();
     setTimeout(() => { if(R && R.locked && R.queue[R.idx] === it) nextQ(); }, 750);
   }else{
-    R.combo = 0; sfx.bad();
+    S.run = 0; sfx.bad();                                  // pomyłka zeruje serię
     if(!it.retry){
       R.mistakes++;
       R.wrongList.push(`${it.a} × ${it.b} = ${it.p}`);
       R.queue.push(Object.assign({}, it, {retry: true}));  // powtórka na końcu rundy
     }
     fb.className = 'fb bad';
-    fb.innerHTML = `<div>Poprawna odpowiedź: ${it.ans}<small>${it.a} × ${it.b} = ${it.p} – zapamiętaj i spróbujemy jeszcze raz</small></div>`;
+    fb.innerHTML = `<div>Poprawna odpowiedź: ${it.ans}<small>${it.a} × ${it.b} = ${it.p}${prevRun >= 3 ? ` · seria ${prevRun} przerwana` : ' – zapamiętaj, wrócimy do tego'}</small></div>`;
     $('#keys').innerHTML = `<button class="k next" data-k="next">Dalej →</button>`;
     save();
   }
@@ -631,10 +608,7 @@ function finishRound(){
   const bonus = stars * 10 + (r.mistakes === 0 ? 20 : 0);
   r.xp += bonus; S.xp += bonus;
   S.rounds[r.mode] = (S.rounds[r.mode] || 0) + 1;
-  const st = streakInfo();
-  S.best = Math.max(S.best || 0, st.cur);
   const fresh = checkBadges({mistakes: r.mistakes});
-  S.best = Math.max(S.best, streakInfo().cur);
   save();
   const after = levelInfo();
   const leveled = after.n > before;
@@ -648,9 +622,10 @@ function finishRound(){
     <div class="pills">
       <div class="pill">${r.correct}/${ROUND_SIZE}<small>za pierwszym razem</small></div>
       <div class="pill">+${r.xp}<small>XP</small></div>
-      <div class="pill">🔥 ${r.maxCombo}<small>najdłuższe combo</small></div>
+      <div class="pill">🔥 ${r.maxRun}<small>najdłuższa seria</small></div>
     </div>
-    ${r.metNow ? `<div class="banner">🎉 Cel dnia osiągnięty!<br><span style="font-size:14px">Seria: ${streakInfo().cur} ${daysWord(streakInfo().cur)} 🔥</span></div>` : ''}
+    ${r.newRecord ? `<div class="banner">🏆 Nowy rekord serii: ${S.bestRun}!</div>` : ''}
+    ${r.metNow ? `<div class="banner" style="background:linear-gradient(135deg,#16a34a,#34d399)">🎉 Cel dnia osiągnięty!</div>` : ''}
     ${leveled ? `<div class="banner" style="background:linear-gradient(135deg,#6c4cff,#9b5cff)">⬆️ Nowy poziom: ${after.n} – ${titleFor(after.n)}!</div>` : ''}
     ${fresh.length ? `<div class="card" style="text-align:left"><b>Nowe odznaki!</b>${fresh.map(b => `<div class="nb"><span class="e">${b.e}</span><div><b>${b.t}</b><small>${b.d}</small></div></div>`).join('')}</div>` : ''}
     ${r.wrongList.length ? `<div class="card"><div class="sec" style="margin:0 0 4px">Do powtórki</div><div class="mist">${r.wrongList.map(w => `<span>${w}</span>`).join('')}</div></div>` : ''}
@@ -660,7 +635,7 @@ function finishRound(){
   </div>`;
   $('#again').onclick = () => startRound(r.mode);
   $('#home').onclick = () => go('home');
-  if(stars === 3 || r.metNow || leveled) { confetti(); sfx.win(); }
+  if(stars === 3 || r.metNow || r.newRecord || leveled) { confetti(); sfx.win(); }
   else if(fresh.length) sfx.badge();
   else sfx.win();
   fresh.forEach((b, i) => setTimeout(() => { toast(`${b.e} Odznaka: ${b.t}`); sfx.badge(); }, 600 + i * 900));
@@ -675,22 +650,28 @@ function factLevel(a, b){
   return f.box === 0 ? 1 : f.box === 1 ? 2 : f.box === 2 ? 3 : f.box < 5 ? 4 : 5;
 }
 function renderStats(){
-  const goal = S.settings.goal, st = streakInfo();
+  const goal = S.settings.goal, st = runInfo();
   const facts = Object.entries(S.facts);
   const att = facts.reduce((s, [, f]) => s + f.a, 0), cor = facts.reduce((s, [, f]) => s + f.c, 0);
   const acc = att ? Math.round(cor / att * 100) : 0;
   const total = totalTasks(), tr = todayRec();
 
-  // wykres – 14 dni
+  // wykresy – 14 dni
   const N = 14, today = new Date(), days = [];
   for(let i = N - 1; i >= 0; i--) days.push(addDays(today, -i));
-  const max = Math.max(goal, ...days.map(d => dayRec(keyOf(d)).n), 1);
+  function barChart(valOf, hotOf, goalVal){
+    const max = Math.max(goalVal || 0, ...days.map(d => valOf(dayRec(keyOf(d)))), 1);
+    const bars = days.map(d => {
+      const k = keyOf(d), r = dayRec(k), v = valOf(r), h = v / max * 100;
+      return `<div class="col"><div class="val" style="bottom:calc(${h}% + 3px)">${v || ''}</div><div class="bar ${hotOf(r) ? 'hot' : ''} ${k === todayKey() ? 'today' : ''}" style="height:${h}%"></div></div>`;
+    }).join('');
+    const line = goalVal ? `<div class="goalline" style="bottom:calc((100% - 18px) * ${goalVal / max});"><em>cel ${goalVal}</em></div>` : '';
+    const labels = days.map(d => `<span>${d.getDate()}<br>${DOW[d.getDay()]}</span>`).join('');
+    return `<div class="chart">${bars}${line}</div><div class="xl">${labels}</div>`;
+  }
   const avg = Math.round(days.reduce((s, d) => s + dayRec(keyOf(d)).n, 0) / N);
-  const bars = days.map(d => {
-    const k = keyOf(d), r = dayRec(k), h = r.n / max * 100;
-    return `<div class="col"><div class="val" style="bottom:calc(${h}% + 3px)">${r.n || ''}</div><div class="bar ${r.met ? 'met' : ''} ${k === todayKey() ? 'today' : ''}" style="height:${h}%"></div></div>`;
-  }).join('');
-  const labels = days.map(d => `<span>${d.getDate()}<br>${DOW[d.getDay()]}</span>`).join('');
+  const tasksChart = barChart(r => r.n, r => r.met, goal);
+  const runChart = barChart(r => r.best || 0, r => (r.best || 0) > 0 && r.best === st.best, 0);
 
   // siatka mistrzostwa 10×10
   let grid = '<div class="h"></div>' + [1,2,3,4,5,6,7,8,9,10].map(b => `<div class="h">${b}</div>`).join('');
@@ -707,23 +688,28 @@ function renderStats(){
   <div class="stack">
     <h1 style="font-size:24px;font-weight:900">Statystyki</h1>
     <div class="tiles">
-      <div class="tile"><div class="v">🔥 ${st.cur}</div><div class="tk">Seria (dni)</div></div>
+      <div class="tile"><div class="v">🔥 ${st.cur}</div><div class="tk">Aktualna seria</div></div>
+      <div class="tile"><div class="v">⚡ ${st.today}</div><div class="tk">Najdłuższa seria dziś</div></div>
       <div class="tile"><div class="v">🏆 ${st.best}</div><div class="tk">Rekord serii</div></div>
       <div class="tile"><div class="v">${tr.n}</div><div class="tk">Zadań dzisiaj</div></div>
       <div class="tile"><div class="v">${total}</div><div class="tk">Zadań łącznie</div></div>
       <div class="tile"><div class="v">${acc}%</div><div class="tk">Skuteczność</div></div>
-      <div class="tile"><div class="v">${masteredCount()}<span style="font-size:15px;color:var(--muted)"> / 100</span></div><div class="tk">Opanowane działania</div></div>
     </div>
 
     <div class="card">
       <div class="row between"><h3 style="font-size:16px;font-weight:800">Zadania dziennie</h3><span class="muted" style="font-size:12px;font-weight:700">śr. ${avg} / dzień</span></div>
-      <div class="chart" id="chart">${bars}<div class="goalline" style="bottom:calc((100% - 18px) * ${goal / max});"><em>cel ${goal}</em></div></div>
-      <div class="xl">${labels}</div>
+      ${tasksChart}
       <div class="legend"><span><i style="background:linear-gradient(180deg,var(--flame2),var(--flame))"></i>cel osiągnięty</span><span><i style="background:#cfc6ff"></i>poniżej celu</span></div>
     </div>
 
     <div class="card">
-      <h3 style="font-size:16px;font-weight:800">Mapa opanowania</h3>
+      <div class="row between"><h3 style="font-size:16px;font-weight:800">Najdłuższa seria dziennie</h3><span class="muted" style="font-size:12px;font-weight:700">poprawne z rzędu</span></div>
+      ${runChart}
+      <div class="legend"><span><i style="background:linear-gradient(180deg,var(--flame2),var(--flame))"></i>dzień z rekordem</span><span><i style="background:#cfc6ff"></i>pozostałe dni</span></div>
+    </div>
+
+    <div class="card">
+      <div class="row between"><h3 style="font-size:16px;font-weight:800">Mapa opanowania</h3><span class="muted" style="font-size:12px;font-weight:700">opanowane: ${masteredCount()} / 100</span></div>
       <p class="hint" style="margin-top:2px">Wiersz × kolumna. Dotknij pola, żeby zobaczyć szczegóły.</p>
       <div class="grid" id="grid">${grid}</div>
       <div class="info" id="info">&nbsp;</div>
@@ -733,7 +719,7 @@ function renderStats(){
     ${weak.length ? `<div class="card"><h3 style="font-size:16px;font-weight:800">Najtrudniejsze teraz</h3><div class="weak">${weak.map(k => { const [a, b] = k.split('×'); return `<span>${a} × ${b}</span>`; }).join('')}</div></div>` : ''}
 
     <div class="card">
-      <h3 style="font-size:16px;font-weight:800">Odznaki <span class="muted" style="font-size:13px">${Object.keys(S.badges).length} / ${BADGES.length}</span></h3>
+      <h3 style="font-size:16px;font-weight:800">Odznaki <span class="muted" style="font-size:13px">${BADGES.filter(b => S.badges[b.id]).length} / ${BADGES.length}</span></h3>
       <div class="badges">${BADGES.map(b => `<div class="bd ${S.badges[b.id] ? 'got' : ''}"><div class="e">${b.e}</div><b>${b.t}</b><small>${b.d}</small></div>`).join('')}</div>
     </div>
   </div>`;
@@ -755,7 +741,7 @@ function renderSettings(){
     <div class="card">
       <div class="opt"><b>Dzienny cel</b>
         <div class="seg" id="goal">${[10,20,30,50].map(n => `<button data-g="${n}" class="${n === g ? 'on' : ''}">${n}</button>`).join('')}</div></div>
-      <p class="hint" style="margin-top:8px">Dzień wlicza się do serii 🔥, gdy zrobisz co najmniej tyle zadań. Zmiana celu nie zmienia dni, które już zaliczyłeś.</p>
+      <p class="hint" style="margin-top:8px">Tyle zadań dziennie to cel – pokazuje go pierścień na ekranie głównym i linia na wykresie.</p>
     </div>
     <div class="card">
       <div class="opt"><b>Dźwięki i wibracje</b><button class="sw ${S.settings.sound ? 'on' : ''}" id="snd" aria-label="Dźwięki"></button></div>
@@ -764,7 +750,8 @@ function renderSettings(){
       <b>Jak to działa?</b>
       <p class="hint" style="margin-top:6px">• Runda to 10 zadań. Błędne zadanie wraca na koniec rundy.<br>
       • Aplikacja częściej losuje działania, które sprawiają Ci trudność.<br>
-      • Za poprawne odpowiedzi dostajesz XP (więcej za szybkość i combo), a XP daje kolejne poziomy.<br>
+      • <b>Seria 🔥</b> to poprawne odpowiedzi z rzędu. Pomyłka zeruje ją, ale rekord i najdłuższa seria każdego dnia zostają w statystykach.<br>
+      • Za poprawne odpowiedzi dostajesz XP (więcej za szybkość i co 5. odpowiedź w serii), a XP daje kolejne poziomy.<br>
       • Działanie jest „opanowane”, gdy odpowiesz na nie poprawnie kilka razy z rzędu.</p>
     </div>
     <div class="card">
