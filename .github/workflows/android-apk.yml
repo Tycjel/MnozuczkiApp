@@ -2,13 +2,12 @@ name: Build APK
 
 on:
   push:
-    tags: ['v*']
     branches: ['**']
     paths-ignore: ['README.md']
   workflow_dispatch:
 
 permissions:
-  contents: write   # potrzebne tylko do dołączenia APK do wydania (tag v*)
+  contents: write   # potrzebne do opublikowania wydania z APK
 
 jobs:
   apk:
@@ -52,8 +51,11 @@ jobs:
           path: Mnozuczki.apk
           if-no-files-found: error
 
-      - name: Wydanie z APK (tylko dla tagów v*)
-        if: startsWith(github.ref, 'refs/tags/v')
-        run: gh release create "$GITHUB_REF_NAME" Mnozuczki.apk --title "Mnożuczki $GITHUB_REF_NAME" --notes "Plik APK do zainstalowania na Androidzie."
+      - name: Wydanie z najnowszym APK (stały link)
+        run: |
+          gh release delete apk --yes --cleanup-tag || true
+          gh release create apk Mnozuczki.apk --target "$GITHUB_SHA" \
+            --title "Mnożuczki – najnowszy APK (build #$GITHUB_RUN_NUMBER)" \
+            --notes "Plik APK do zainstalowania na Androidzie. Ten link zawsze wskazuje najnowszą wersję."
         env:
           GH_TOKEN: ${{ github.token }}
