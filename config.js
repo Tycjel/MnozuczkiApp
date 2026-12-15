@@ -1,7 +1,7 @@
-// Konfiguracja chmury (Supabase). Wpisz adres projektu i klucz PUBLICZNY (anon / publishable).
+// Konfiguracja chmury (Supabase). Tu wpisujemy adres projektu i klucz PUBLICZNY (anon / publishable).
 // Nigdy nie wpisuj tu klucza "service_role" ani "secret"!
 // Gdy pola są puste, aplikacja działa bez logowania (postępy tylko na telefonie).
 window.MNOZUCZKI_CONFIG = {
-  supabaseUrl: '',   // np. 'https://abcdxyz.supabase.co'
-  supabaseKey: ''    // Project Settings → API → anon / publishable key
+  supabaseUrl: 'https://vrietciqmjwfwwycfgeq.supabase.co',
+  supabaseKey: 'sb_publishable_UqwW-NCJmGlCXEjVW0Y97Q_FhRzsjN2'
 };
