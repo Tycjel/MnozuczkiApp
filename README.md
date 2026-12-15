@@ -13,6 +13,14 @@ Aplikacja (PWA) do nauki tabliczki mnożenia – działa na telefonie, także of
 - Inteligentne losowanie: trudniejsze działania pojawiają się częściej; błędne zadanie wraca na koniec rundy
 - Dane zapisują się lokalnie na urządzeniu (`localStorage`)
 
+## Logowanie i synchronizacja (Supabase)
+Opcjonalne: logowanie emailem i hasłem oraz zapis postępów w chmurze (ten sam postęp na kilku urządzeniach).
+1. W Supabase → SQL Editor uruchom `supabase/schema.sql` (tabela `progress` + zabezpieczenia RLS).
+2. Wpisz adres projektu i **publiczny** klucz (anon/publishable) w `config.js`. Nigdy klucza `service_role`/`secret`.
+3. Bez uzupełnionego `config.js` aplikacja działa po staremu – bez logowania, dane tylko na telefonie.
+
+Scalanie postępów: dni, działania i XP łączone są „większa wartość wygrywa”, odznaki sumują się, a „Wyzeruj postępy” wygrywa ze starszymi danymi z innych urządzeń.
+
 ## Uruchomienie lokalnie
 ```bash
 python3 -m http.server 8000   # i otwórz http://localhost:8000

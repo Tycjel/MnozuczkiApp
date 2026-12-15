@@ -9,7 +9,7 @@ VERSION_NAME="${VERSION_NAME:-1.0.$VERSION_CODE}"
 # 1) Pliki aplikacji (bez service workera – w APK wszystko jest już w środku)
 rm -rf www android
 mkdir -p www
-cp index.html manifest.json www/
+cp index.html manifest.json config.js www/
 cp -r icons www/icons
 
 # 2) Projekt Androida

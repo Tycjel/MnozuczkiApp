@@ -82,6 +82,30 @@ h1,h2,h3,p{margin:0}
 .chip.all{font-size:14px}
 .chip:active{transform:translateY(2px)}
 
+/* konto / logowanie */
+input{-webkit-user-select:text;user-select:text}
+.auth{min-height:100%;display:flex;flex-direction:column;justify-content:center;gap:14px;padding:8px 0 24px}
+.auth .logo{text-align:center}
+.auth .logo .ic{width:84px;height:84px;border-radius:24px;box-shadow:0 8px 24px rgba(108,76,255,.35)}
+.auth h1{font-size:28px;font-weight:900;text-align:center;letter-spacing:-.5px}
+.auth .sub{text-align:center;font-size:14px;color:var(--muted);font-weight:600;margin-top:-6px}
+.field{display:block}
+.field span{display:block;font-size:12px;font-weight:800;color:var(--muted);text-transform:uppercase;letter-spacing:.6px;margin:0 4px 5px}
+.field input{width:100%;padding:14px 16px;font:inherit;font-size:17px;font-weight:700;border-radius:16px;border:2px solid var(--line);background:#fff;color:var(--ink);outline:none}
+.field input:focus{border-color:var(--primary)}
+.msg2{padding:11px 14px;border-radius:14px;font-size:14px;font-weight:700;text-align:center}
+.msg2.err{background:var(--bad-soft);color:var(--bad)}
+.msg2.ok{background:var(--good-soft);color:var(--good)}
+.linkbtn{display:block;width:100%;padding:10px;font-weight:800;color:var(--primary);font-size:15px}
+.linkbtn.muted{color:var(--muted);font-weight:700}
+.cta:disabled{opacity:.6}
+.acct{display:flex;align-items:center;gap:12px}
+.acct .av{width:44px;height:44px;border-radius:50%;background:linear-gradient(135deg,var(--primary),var(--primary2));color:#fff;display:grid;place-items:center;font-weight:900;font-size:19px;flex:none}
+.acct b{display:block;font-size:15px;word-break:break-all}
+.acct small{font-size:12.5px;font-weight:700;color:var(--muted)}
+.btn2{width:100%;padding:12px;border-radius:14px;background:var(--primary-soft);color:var(--primary);font-weight:800;margin-top:10px}
+.cloud{font-size:12px;font-weight:700;margin-left:6px;opacity:.85}
+
 /* zestawy i zakres */
 .psets{display:flex;flex-wrap:wrap;gap:8px}
 .pset{flex:1 1 calc(33% - 8px);text-align:left;padding:10px 12px;border-radius:16px;background:#fff;border:2px solid var(--line)}
@@ -244,6 +268,7 @@ h1,h2,h3,p{margin:0}
 </div>
 <div id="toasts"></div>
 
+<script src="config.js"></script>
 <script>
 (() => {
 'use strict';
@@ -258,7 +283,10 @@ const defaults = () => ({
   bestRun: 0,          // rekord serii (wszech czasów)
   rounds: {result: 0, missing: 0, mix: 0},
   badges: {},          // id -> data zdobycia
-  settings: {tables: [2,3,4,5,6,7,8,9,10], bFrom: 1, bTo: 10, focus: false, goal: 20, sound: true}
+  settings: {tables: [2,3,4,5,6,7,8,9,10], bFrom: 1, bTo: 10, focus: false, goal: 20, sound: true},
+  uid: null,           // konto, do którego należą te postępy
+  updatedAt: 0,        // ostatnia zmiana (do synchronizacji)
+  resetAt: 0           // moment ostatniego zerowania postępów
 });
 function load(){
   try{
@@ -271,7 +299,7 @@ function load(){
   return defaults();
 }
 let S = load();
-const save = () => { try{ localStorage.setItem(KEY, JSON.stringify(S)); }catch(e){} };
+const save = () => { S.updatedAt = Date.now(); try{ localStorage.setItem(KEY, JSON.stringify(S)); }catch(e){} scheduleSync(); };
 
 /* ───────────── Narzędzia ───────────── */
 const $ = (s, r=document) => r.querySelector(s);
@@ -449,7 +477,7 @@ function renderHome(){
   screen.innerHTML = `
   <div class="stack">
     <div class="top">
-      <div class="hello"><h1>Mnożuczki</h1><p class="muted">${titleFor(lv.n)}</p></div>
+      <div class="hello"><h1>Mnożuczki</h1><p class="muted">${titleFor(lv.n)}<span class="cloud" id="cloud">${cloudBadge()}</span></p></div>
       <div class="lvl" style="width:48%">
         <div class="badge">${lv.n}</div>
         <div style="flex:1"><div style="font-size:12px;font-weight:800;color:var(--muted)">${S.xp - lv.lo} / ${lv.hi - lv.lo} XP</div>
@@ -821,6 +849,7 @@ function renderSettings(){
         <div class="seg" id="goal">${[10,20,30,50].map(n => `<button data-g="${n}" class="${n === g ? 'on' : ''}">${n}</button>`).join('')}</div></div>
       <p class="hint" style="margin-top:8px">Tyle zadań dziennie to cel – pokazuje go pierścień na ekranie głównym i linia na wykresie.</p>
     </div>
+    ${accountCard()}
     <div class="card">
       <div class="opt"><b>Dźwięki i wibracje</b><button class="sw ${S.settings.sound ? 'on' : ''}" id="snd" aria-label="Dźwięki"></button></div>
     </div>
@@ -837,24 +866,235 @@ function renderSettings(){
       <p class="hint" style="margin-top:6px">Otwórz stronę w przeglądarce telefonu i wybierz <b>„Dodaj do ekranu głównego”</b> (iPhone: Udostępnij → Do ekranu początkowego; Android: menu ⋮ → Zainstaluj aplikację). Potem działa jak zwykła aplikacja, także bez internetu.</p>
     </div>
     <button class="danger" id="reset">Wyzeruj wszystkie postępy</button>
-    <p class="hint" style="text-align:center">Dane są zapisane tylko na tym urządzeniu.</p>
+    <p class="hint" style="text-align:center">${loggedIn() ? 'Postępy są zapisywane na koncie w chmurze.' : 'Dane są zapisane tylko na tym urządzeniu.'}</p>
   </div>`;
+  bindAccount();
   $$('#goal button').forEach(b => b.onclick = () => { S.settings.goal = +b.dataset.g; save(); renderSettings(); });
   $('#snd').onclick = () => { S.settings.sound = !S.settings.sound; save(); renderSettings(); if(S.settings.sound) sfx.ok(); };
   $('#reset').onclick = () => {
     if(confirm('Na pewno wyzerować serię, statystyki i odznaki? Tego nie da się cofnąć.')){
-      const keep = S.settings; S = defaults(); S.settings = keep; save(); go('home');
+      const keep = S.settings, uid = S.uid; S = defaults(); S.settings = keep; S.uid = uid; S.resetAt = Date.now(); save(); go('home');
     }
   };
 }
 
+/* ───────────── Konto i chmura (Supabase) ───────────── */
+const CFG = window.MNOZUCZKI_CONFIG || {};
+const BASE = (CFG.supabaseUrl || '').replace(/\/+$/, '');
+const cloudOn = !!(BASE && CFG.supabaseKey);
+const AUTH_KEY = 'mnozuczki.auth';
+let auth = null;                      // {access_token, refresh_token, expires_at, user:{id,email}} albo {guest:true}
+try{ auth = JSON.parse(localStorage.getItem(AUTH_KEY)); }catch(e){}
+const saveAuth = () => { try{ auth ? localStorage.setItem(AUTH_KEY, JSON.stringify(auth)) : localStorage.removeItem(AUTH_KEY); }catch(e){} };
+const loggedIn = () => cloudOn && !!(auth && auth.user);
+const sync = {state: 'idle', at: 0, busy: false, timer: null};   // idle | syncing | ok | err
+
+async function api(path, {method = 'GET', body, token, headers = {}} = {}){
+  let res;
+  try{
+    res = await fetch(BASE + path, {
+      method, body: body ? JSON.stringify(body) : undefined,
+      headers: Object.assign({apikey: CFG.supabaseKey, 'Content-Type': 'application/json'}, token ? {Authorization: 'Bearer ' + token} : {}, headers)
+    });
+  }catch(e){ const err = new Error('network'); err.network = true; throw err; }
+  let json = null; try{ json = await res.json(); }catch(e){}
+  if(!res.ok){
+    const err = new Error((json && (json.msg || json.error_description || json.message || json.error)) || ('HTTP ' + res.status));
+    err.status = res.status; err.code = json && (json.error_code || json.code); throw err;
+  }
+  return json;
+}
+function plErr(e){
+  if(e.network) return 'Brak połączenia z internetem.';
+  const m = (e.message || '').toLowerCase(), c = e.code || '';
+  if(c === 'invalid_credentials' || m.includes('invalid login')) return 'Nieprawidłowy email lub hasło.';
+  if(c === 'email_not_confirmed' || m.includes('not confirmed')) return 'Najpierw potwierdź email – kliknij link w wiadomości od nas.';
+  if(c === 'user_already_exists' || m.includes('already registered')) return 'Takie konto już istnieje. Spróbuj się zalogować.';
+  if(c === 'weak_password' || m.includes('at least')) return 'Hasło jest za krótkie (minimum 6 znaków).';
+  if(c === 'validation_failed' || m.includes('valid email') || m.includes('invalid email')) return 'Podaj poprawny adres email.';
+  if(c === 'over_email_send_rate_limit' || c === 'over_request_rate_limit' || e.status === 429) return 'Za dużo prób. Poczekaj chwilę i spróbuj ponownie.';
+  if(c === 'signup_disabled') return 'Zakładanie kont jest wyłączone w projekcie Supabase.';
+  return 'Coś poszło nie tak (' + (e.message || 'błąd') + ').';
+}
+function setSession(j){
+  auth = {access_token: j.access_token, refresh_token: j.refresh_token,
+          expires_at: j.expires_at || Math.floor(Date.now() / 1000) + (j.expires_in || 3600), user: {id: j.user.id, email: j.user.email}};
+  saveAuth();
+}
+async function getToken(force){
+  if(!loggedIn()) throw new Error('no session');
+  if(!force && auth.expires_at - 60 > Date.now() / 1000) return auth.access_token;
+  try{
+    const j = await api('/auth/v1/token?grant_type=refresh_token', {method: 'POST', body: {refresh_token: auth.refresh_token}});
+    setSession(j);
+    return auth.access_token;
+  }catch(e){
+    if(!e.network && (e.status === 400 || e.status === 401 || e.status === 403)){ auth = null; saveAuth(); sessionExpired(); }
+    throw e;
+  }
+}
+async function authed(fn){
+  try{ return await fn(await getToken()); }
+  catch(e){ if(e.status === 401 && loggedIn()) return await fn(await getToken(true)); throw e; }
+}
+
+/* scalanie postępów z dwóch źródeł (telefon ↔ chmura) */
+function mergeProgress(a, b){
+  const ra = a.resetAt || 0, rb = b.resetAt || 0;
+  if(ra !== rb) return JSON.parse(JSON.stringify(ra > rb ? a : b));      // zerowanie wygrywa
+  const m = JSON.parse(JSON.stringify((a.updatedAt || 0) >= (b.updatedAt || 0) ? a : b));  // ustawienia, aktualna seria – z nowszego
+  m.days = {};
+  for(const k of new Set([...Object.keys(a.days || {}), ...Object.keys(b.days || {})])){
+    const x = (a.days || {})[k] || {}, y = (b.days || {})[k] || {};
+    m.days[k] = {n: Math.max(x.n || 0, y.n || 0), met: !!(x.met || y.met), best: Math.max(x.best || 0, y.best || 0)};
+  }
+  m.facts = {};
+  for(const k of new Set([...Object.keys(a.facts || {}), ...Object.keys(b.facts || {})])){
+    const x = (a.facts || {})[k], y = (b.facts || {})[k];
+    m.facts[k] = !x ? y : !y ? x : (y.a > x.a ? y : x);
+  }
+  m.xp = Math.max(a.xp || 0, b.xp || 0);
+  m.bestRun = Math.max(a.bestRun || 0, b.bestRun || 0);
+  m.rounds = {};
+  for(const k of new Set([...Object.keys(a.rounds || {}), ...Object.keys(b.rounds || {})])) m.rounds[k] = Math.max((a.rounds || {})[k] || 0, (b.rounds || {})[k] || 0);
+  m.badges = Object.assign({}, b.badges, a.badges);
+  for(const k of Object.keys(m.badges)){ const x = (a.badges || {})[k], y = (b.badges || {})[k]; if(x && y) m.badges[k] = x < y ? x : y; }
+  m.resetAt = ra;
+  return m;
+}
+const snapshot = o => JSON.stringify(Object.assign({}, o, {updatedAt: 0}));
+
+function setSync(state){
+  sync.state = state; if(state === 'ok') sync.at = Date.now();
+  const c = $('#cloud'); if(c) c.innerHTML = cloudBadge();
+  if(tab === 'settings' && !R) renderSettings();
+}
+function cloudBadge(){
+  if(!loggedIn()) return '';
+  return sync.state === 'syncing' ? '☁️ …' : sync.state === 'err' ? '☁️ ⚠️ offline' : sync.state === 'ok' ? '☁️ ✓' : '☁️';
+}
+function scheduleSync(){
+  if(!loggedIn()) return;
+  clearTimeout(sync.timer); sync.timer = setTimeout(() => syncNow(), 4000);
+}
+async function syncNow(){
+  if(!loggedIn() || sync.busy) return;
+  sync.busy = true; clearTimeout(sync.timer); sync.timer = null; setSync('syncing');
+  try{
+    const uid = auth.user.id;
+    if(S.uid && S.uid !== uid){ S = defaults(); }              // na telefonie były postępy innego konta
+    S.uid = uid;
+    const rows = await authed(t => api(`/rest/v1/progress?select=data&user_id=eq.${uid}`, {token: t}));
+    const remote = rows && rows[0] && rows[0].data;
+    const before = snapshot(S);
+    const merged = remote ? mergeProgress(S, remote) : S;
+    merged.uid = uid;
+    const changed = snapshot(merged) !== before;
+    S = merged;
+    try{ localStorage.setItem(KEY, JSON.stringify(S)); }catch(e){}
+    if(!remote || snapshot(remote) !== snapshot(S)){
+      await authed(t => api('/rest/v1/progress?on_conflict=user_id', {method: 'POST', token: t,
+        headers: {Prefer: 'resolution=merge-duplicates,return=minimal'},
+        body: {user_id: uid, data: S, updated_at: new Date().toISOString()}}));
+    }
+    setSync('ok');
+    if(changed && !R){ if(tab === 'home') renderHome(); else if(tab === 'stats') renderStats(); }
+  }catch(e){
+    setSync('err');
+  }finally{
+    sync.busy = false;
+  }
+}
+function sessionExpired(){
+  toast('Sesja wygasła – zaloguj się ponownie');
+  if(!R) renderAuth('login');
+}
+
+/* ───── ekran logowania ───── */
+function renderAuth(mode = 'login', note = null){
+  R = null; nav.classList.add('hide');
+  const signup = mode === 'signup';
+  screen.innerHTML = `
+  <form class="auth fade" id="authform" autocomplete="on" novalidate>
+    <div class="logo"><img class="ic" src="icons/icon.svg" alt=""></div>
+    <h1>Mnożuczki</h1>
+    <p class="sub">${signup ? 'Załóż konto, żeby postępy były bezpieczne w chmurze' : 'Zaloguj się, żeby wrócić do swoich postępów'}</p>
+    <div id="amsg">${note ? `<div class="msg2 ${note.ok ? 'ok' : 'err'}">${note.text}</div>` : ''}</div>
+    <label class="field"><span>Email</span><input id="em" type="email" inputmode="email" autocomplete="email" autocapitalize="none" autocorrect="off" spellcheck="false" placeholder="np. ania@mail.pl"></label>
+    <label class="field"><span>Hasło</span><input id="pw" type="password" autocomplete="${signup ? 'new-password' : 'current-password'}" placeholder="${signup ? 'minimum 6 znaków' : 'Twoje hasło'}"></label>
+    <button class="cta" id="go" type="submit">${signup ? 'Załóż konto' : 'Zaloguj się'}</button>
+    <button class="linkbtn" id="swap" type="button">${signup ? 'Mam już konto – zaloguj się' : 'Nie mam konta – załóż je'}</button>
+    ${signup || mode === 'login' ? '<button class="linkbtn muted" id="guest" type="button">Graj bez konta</button>' : ''}
+  </form>`;
+  const msg = (text, ok) => { $('#amsg').innerHTML = `<div class="msg2 ${ok ? 'ok' : 'err'}">${text}</div>`; };
+  $('#swap').onclick = () => renderAuth(signup ? 'login' : 'signup');
+  $('#guest').onclick = () => { auth = {guest: true}; saveAuth(); go('home'); };
+  $('#authform').onsubmit = async e => {
+    e.preventDefault();
+    const email = $('#em').value.trim(), password = $('#pw').value;
+    if(!email || !password) return msg('Wpisz email i hasło.');
+    const btn = $('#go'); btn.disabled = true; btn.textContent = 'Chwileczkę…';
+    try{
+      let j;
+      if(signup){
+        j = await api('/auth/v1/signup', {method: 'POST', body: {email, password}});
+        if(!j.access_token){
+          if(j.identities && j.identities.length === 0 || (j.user && j.user.identities && j.user.identities.length === 0))
+            throw Object.assign(new Error('already registered'), {code: 'user_already_exists'});
+          return renderAuth('login', {ok: true, text: 'Konto założone! Sprawdź skrzynkę email i kliknij link potwierdzający, a potem zaloguj się.'});
+        }
+      }else{
+        j = await api('/auth/v1/token?grant_type=password', {method: 'POST', body: {email, password}});
+      }
+      setSession(j);
+      go('home'); syncNow();
+    }catch(err){
+      btn.disabled = false; btn.textContent = signup ? 'Załóż konto' : 'Zaloguj się';
+      msg(plErr(err));
+    }
+  };
+}
+function accountCard(){
+  if(!cloudOn) return '';
+  if(!loggedIn()){
+    return `<div class="card"><b>Konto</b>
+      <p class="hint" style="margin-top:6px">Grasz bez konta – postępy są tylko na tym telefonie. Zaloguj się, żeby zapisać je w chmurze i mieć na każdym urządzeniu.</p>
+      <button class="btn2" id="login">Zaloguj się / załóż konto</button></div>`;
+  }
+  const st = sync.state === 'syncing' ? 'Synchronizuję…' : sync.state === 'err' ? '⚠️ Nie udało się zsynchronizować (brak internetu?)'
+    : sync.state === 'ok' ? '✓ Zsynchronizowano ' + new Date(sync.at).toLocaleTimeString('pl-PL', {hour: '2-digit', minute: '2-digit'}) : 'Gotowe do synchronizacji';
+  return `<div class="card"><div class="acct"><div class="av">${(auth.user.email || '?')[0].toUpperCase()}</div>
+      <div><b>${auth.user.email}</b><small>${st}</small></div></div>
+      <button class="btn2" id="syncbtn" ${sync.state === 'syncing' ? 'disabled' : ''}>Synchronizuj teraz</button>
+      <button class="btn2" id="logout" style="background:#fff;border:2px solid var(--line);color:var(--muted)">Wyloguj</button></div>`;
+}
+function bindAccount(){
+  const l = $('#login'); if(l) l.onclick = () => { auth = null; saveAuth(); renderAuth('login'); };
+  const sb = $('#syncbtn'); if(sb) sb.onclick = () => syncNow();
+  const lo = $('#logout'); if(lo) lo.onclick = logout;
+}
+async function logout(){
+  if(!confirm('Wylogować? Postępy są zapisane na koncie i wrócą po zalogowaniu.')) return;
+  await syncNow();
+  if(sync.state === 'err' && !confirm('Nie udało się zapisać ostatnich zmian w chmurze (brak internetu?). Wylogować mimo to? Zmiany z tego telefonu przepadną.')) return;
+  auth = null; saveAuth(); S = defaults();
+  try{ localStorage.setItem(KEY, JSON.stringify(S)); }catch(e){}
+  sync.state = 'idle'; renderAuth('login');
+}
+
 /* ───────────── Start ───────────── */
-go('home');
+if(cloudOn && !auth) renderAuth('login');
+else{ go('home'); if(loggedIn()) syncNow(); }
 if('serviceWorker' in navigator && location.protocol !== 'file:'){
   window.addEventListener('load', () => navigator.serviceWorker.register('sw.js').catch(() => {}));
 }
 // po powrocie do aplikacji w kolejnym dniu – odśwież ekran główny
-document.addEventListener('visibilitychange', () => { if(!document.hidden && !R && tab === 'home') renderHome(); });
+document.addEventListener('visibilitychange', () => {
+  if(document.hidden){ if(sync.timer) syncNow(); return; }
+  if(!R && tab === 'home' && !$('#authform')) renderHome();
+  if(loggedIn()) syncNow();
+});
+window.addEventListener('online', () => { if(loggedIn()) syncNow(); });
 })();
 </script>
 </body>
