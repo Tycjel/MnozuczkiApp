@@ -9,6 +9,12 @@ create table if not exists public.progress (
 
 alter table public.progress enable row level security;
 
+-- Prawa do tabeli dla zalogowanych (bez tego: "permission denied for table progress", kod 42501).
+-- Niezalogowani (anon) nie dostają nic.
+grant usage on schema public to authenticated;
+grant select, insert, update, delete on public.progress to authenticated;
+revoke all on public.progress from anon;
+
 -- Każdy użytkownik widzi i zmienia tylko swój wiersz.
 drop policy if exists "progress_select_own" on public.progress;
 drop policy if exists "progress_insert_own" on public.progress;

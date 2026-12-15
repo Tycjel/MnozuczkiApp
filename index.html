@@ -970,8 +970,8 @@ function syncErrInfo(e){
   if(e.network) msg = 'Brak połączenia z serwerem (sprawdź internet).';
   else if(st === 404 || low.includes('pgrst205') || low.includes('42p01') || low.includes('schema cache') || low.includes('does not exist'))
     msg = 'W Supabase nie ma tabeli „progress”. Uruchom plik supabase/schema.sql w SQL Editor.';
-  else if(low.includes('row-level security') || low.includes('42501') || st === 403)
-    msg = 'Brak uprawnień do tabeli (zabezpieczenia RLS). Uruchom ponownie supabase/schema.sql.';
+  else if(low.includes('permission denied') || low.includes('row-level security') || low.includes('42501') || st === 403)
+    msg = 'Brak uprawnień do tabeli „progress”. Uruchom w Supabase (SQL Editor) aktualny plik supabase/schema.sql – zawiera polecenia GRANT.';
   else if(st === 401 || low.includes('jwt') || low.includes('pgrst301'))
     msg = 'Problem z sesją. Wyloguj się i zaloguj ponownie.';
   else if(low.includes('invalid api key') || low.includes('apikey'))
